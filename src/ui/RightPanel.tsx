@@ -1,5 +1,5 @@
 import type { Draft } from 'immer';
-import type { Level, OpeningKind, OpeningState, WallStyle } from '../model/types';
+import type { CliffStyle, Level, OpeningKind, OpeningState, WallStyle } from '../model/types';
 import { getAsset } from '../state/assets';
 import { currentLevel, useEditor } from '../state/store';
 import { deleteSelection, mirrorSelection, rotateSelection } from '../tools/tools';
@@ -11,7 +11,8 @@ function countFor(level: Level, layerId: string, kind: string): number {
       return level.walls.filter((w) => w.layerId === layerId).length;
     case 'objects':
     case 'floor':
-      return level.objects.filter((o) => o.layerId === layerId).length;
+    case 'terrain':
+      return level.objects.filter((o) => o.layerId === layerId).length + level.cliffs.filter((c) => c.layerId === layerId).length;
     case 'lights':
       return level.lights.filter((l) => l.layerId === layerId).length;
     case 'notes':
@@ -174,6 +175,35 @@ function Properties() {
           <input type="checkbox" checked={w.blocksMovement} onChange={(e) => up((x) => void (x.blocksMovement = e.target.checked))} />
         </Field>
         <p className="hint">{w.points.length} points · {level.openings.filter((o) => o.wallId === w.id).length} ouverture(s)</p>
+        {remove}
+      </div>
+    );
+  }
+
+  if (sel.kind === 'cliff') {
+    const c = level.cliffs.find((x) => x.id === sel.id);
+    if (!c) return null;
+    const up = (fn: (x: Draft<Level>['cliffs'][number]) => void) =>
+      edit((lv) => {
+        const x = lv.cliffs.find((y) => y.id === sel.id);
+        if (x) fn(x);
+      }, `prop:${sel.id}`);
+    return (
+      <div className="panel-section">
+        <div className="panel-title">Falaise sélectionnée</div>
+        <Field label="Style">
+          <select value={c.style} onChange={(e) => up((x) => void (x.style = e.target.value as CliffStyle))}>
+            <option value="earth">Terre</option>
+            <option value="rock">Roche</option>
+          </select>
+        </Field>
+        <Field label="Hauteur">
+          <input type="number" min={0.2} max={3} step={0.1} value={c.height} onChange={(e) => up((x) => void (x.height = Math.min(3, Math.max(0.2, Number(e.target.value) || 0.6))))} />
+        </Field>
+        <Field label="Côté bas inversé">
+          <input type="checkbox" checked={c.flip} onChange={(e) => up((x) => void (x.flip = e.target.checked))} />
+        </Field>
+        <p className="hint">{c.closed ? 'Boucle fermée' : 'Tracé ouvert'} · F inverse le côté bas</p>
         {remove}
       </div>
     );

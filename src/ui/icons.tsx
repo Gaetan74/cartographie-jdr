@@ -2,6 +2,7 @@ const paths: Record<string, string> = {
   select: 'M5 3l14 8-6 2-3 6z',
   wall: 'M3 5h18v14H3zM3 12h18M9 5v7M15 12v7',
   door: 'M5 21V4a1 1 0 0 1 1-1h9v18M15 3l4 2v14l-4 2M3 21h18M12 12h.01',
+  cliff: 'M3 18c3-1 4-6 8-7s5-5 10-6M5 17.5l1 3M8 15l1.5 3M11 12.5l1.5 3M14.5 10.5l1 3M18 8l1 3',
   terrain: 'M4 20c2-6 6-9 10-10l5-5 2 2-5 5c-1 4-4 8-10 10zM13 11l-2 2',
   object: 'M4 8l8-4 8 4-8 4zM4 8v8l8 4 8-4V8M12 12v8',
   light: 'M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z',

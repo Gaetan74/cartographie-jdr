@@ -67,6 +67,24 @@ export interface Wall {
   blocksMovement: boolean;
 }
 
+export type CliffStyle = 'earth' | 'rock';
+
+/**
+ * Bord de falaise, de berge ou de crevasse tracé à main levée.
+ * La paroi tombe à droite du sens de tracé (vers l'extérieur pour une
+ * boucle : un plateau) ; `flip` l'inverse.
+ */
+export interface Cliff {
+  id: string;
+  layerId: string;
+  points: Vec2[];
+  closed: boolean;
+  /** Largeur de la paroi vue de dessus, en cases (≈ hauteur de la falaise) */
+  height: number;
+  flip: boolean;
+  style: CliffStyle;
+}
+
 export type OpeningKind = 'door' | 'secret' | 'window';
 export type OpeningState = 'closed' | 'open' | 'locked';
 
@@ -121,6 +139,7 @@ export interface Level {
   layers: Layer[];
   terrain: TerrainData;
   walls: Wall[];
+  cliffs: Cliff[];
   openings: Opening[];
   objects: PlacedObject[];
   lights: Light[];

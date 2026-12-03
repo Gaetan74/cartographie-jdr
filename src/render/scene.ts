@@ -1,9 +1,10 @@
-import { ambianceCanvas } from './ambiance';
+import { ambianceCanvas, fogCanvas, glowCanvas } from './ambiance';
 import { BlurFilter, Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
 import { cutWall, openingGeometry, type WallPiece } from '../model/geometry';
 import type { AssetDef, Layer, Level, MapDoc, Vec2, Wall, WallStyle } from '../model/types';
 import { assetTexture, cachedAssetTexture } from './assetTextures';
 import { drawWallDecor } from './wallDecor';
+import { drawCliff } from './cliffDecor';
 import { drawTerrainRegion, terrainDiff, type CellRect } from './terrainCompose';
 
 /** Unités du monde Pixi par case */
@@ -33,6 +34,8 @@ export interface SceneOptions {
 interface LayerNode {
   container: Container;
   shadow?: Graphics;
+  cliffShadow?: Graphics;
+  cliffs?: Graphics;
   walls?: Graphics;
   openings?: Graphics;
   objects?: Map<string, Sprite>;
@@ -100,10 +103,10 @@ export class MapScene {
   private terrainTiles = new Map<string, { canvas: HTMLCanvasElement; sprite: Sprite; rect: CellRect }>();
   private terrainPpc = 0;
   private grid = new Graphics();
-  private ambiance: Sprite | null = null;
+  private ambiance: Container | null = null;
   private nodes = new Map<string, LayerNode>();
   private last: Partial<{
-    terrain: unknown; walls: unknown; openings: unknown; objects: unknown; lights: unknown; notes: unknown;
+    terrain: unknown; walls: unknown; cliffs: unknown; openings: unknown; objects: unknown; lights: unknown; notes: unknown;
     layers: unknown; mode: string; w: number; h: number; showGrid: boolean; gridWidth: number; markers: boolean; ambiance: boolean;
   }> = {};
   private destroyed = false;
@@ -124,6 +127,7 @@ export class MapScene {
       this.drawTerrain(doc, level, opts.terrainPpc, sizeChanged ? undefined : (L.terrain as Level['terrain'] | undefined));
     if (L.walls !== level.walls || L.openings !== level.openings || modeChanged || L.layers !== level.layers)
       this.drawWalls(level, opts.mode);
+    if (L.cliffs !== level.cliffs || L.layers !== level.layers) this.drawCliffs(level);
     if (L.objects !== level.objects || L.layers !== level.layers) this.syncObjects(level, opts);
     if (L.lights !== level.lights || L.layers !== level.layers || L.markers !== opts.editorMarkers) this.drawLights(level, opts);
     if (L.notes !== level.notes || L.layers !== level.layers || modeChanged) this.drawNotes(level, opts.mode);
@@ -131,7 +135,7 @@ export class MapScene {
     if (sizeChanged || L.ambiance !== opts.ambiance) this.drawAmbiance(doc, opts.ambiance);
 
     Object.assign(L, {
-      terrain: level.terrain, walls: level.walls, openings: level.openings, objects: level.objects,
+      terrain: level.terrain, walls: level.walls, cliffs: level.cliffs, openings: level.openings, objects: level.objects,
       lights: level.lights, notes: level.notes, layers: level.layers, mode: opts.mode,
       w: doc.width, h: doc.height, showGrid: opts.showGrid, gridWidth: opts.gridWidth, markers: opts.editorMarkers,
       ambiance: opts.ambiance,
@@ -480,17 +484,45 @@ export class MapScene {
     }
   }
 
+  private drawCliffs(level: Level) {
+    for (const layer of level.layers) {
+      const node = this.node(layer.id);
+      if (!node) continue;
+      const cliffs = level.cliffs.filter((c) => c.layerId === layer.id);
+      if (!node.cliffs) {
+        if (!cliffs.length) continue;
+        node.cliffShadow = new Graphics();
+        node.cliffShadow.filters = [new BlurFilter({ strength: 10, quality: 3 })];
+        node.cliffs = new Graphics();
+        // sous les objets du calque, mais au-dessus du terrain
+        const at = this.terrainRoot.parent === node.container ? 1 : 0;
+        node.container.addChildAt(node.cliffShadow, at);
+        node.container.addChildAt(node.cliffs, at + 1);
+      }
+      node.cliffShadow!.clear();
+      node.cliffs.clear();
+      for (const c of cliffs) drawCliff(node.cliffs, node.cliffShadow!, c, CELL);
+    }
+  }
+
   private drawAmbiance(doc: MapDoc, on: boolean) {
     if (this.ambiance) {
-      this.ambiance.destroy(); // la texture reste en cache (une par taille de carte)
+      this.ambiance.destroy({ children: true }); // les textures restent en cache (une par taille de carte)
       this.ambiance = null;
     }
     if (!on) return;
-    const sprite = new Sprite(Texture.from(ambianceCanvas(doc.width, doc.height)));
-    sprite.blendMode = 'multiply';
-    sprite.width = doc.width * CELL;
-    sprite.height = doc.height * CELL;
-    sprite.label = 'ambiance';
+    const box = new Container({ label: 'ambiance' });
+    const layer = (c: HTMLCanvasElement, blend: 'multiply' | 'screen' | 'normal') => {
+      const sp = new Sprite(Texture.from(c));
+      sp.blendMode = blend;
+      sp.width = doc.width * CELL;
+      sp.height = doc.height * CELL;
+      box.addChild(sp);
+    };
+    layer(glowCanvas(doc.width, doc.height), 'screen');
+    layer(ambianceCanvas(doc.width, doc.height), 'multiply');
+    layer(fogCanvas(doc.width, doc.height), 'normal');
+    const sprite = box;
     this.ambiance = sprite;
     if (this.grid.parent === this.root) this.root.addChildAt(sprite, this.root.getChildIndex(this.grid));
     else this.root.addChild(sprite);

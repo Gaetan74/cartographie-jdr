@@ -160,3 +160,29 @@ test('sauvegarde automatique : la carte revient après rechargement', async ({ p
   await page.reload();
   await page.waitForFunction(() => window.__carto?.store.getState().doc.levels[0].walls.length === 1);
 });
+
+test('falaise : tracer, inverser, annuler', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await open(page);
+  await page.keyboard.press('k');
+  await drag(page, [4, 4], [12, 6], 20);
+  let lv = await level(page);
+  expect(lv.cliffs).toHaveLength(1);
+  expect(lv.cliffs[0].closed).toBe(false);
+  expect(lv.cliffs[0].flip).toBe(false);
+
+  // sélection puis F : le côté bas s'inverse
+  await page.keyboard.press('v');
+  await click(page, 8, 5);
+  expect(await page.evaluate(() => window.__carto.store.getState().selection)).toEqual([{ kind: 'cliff', id: lv.cliffs[0].id }]);
+  await page.keyboard.press('f');
+  lv = await level(page);
+  expect(lv.cliffs[0].flip).toBe(true);
+
+  await page.keyboard.press('Control+z');
+  await page.keyboard.press('Control+z');
+  lv = await level(page);
+  expect(lv.cliffs).toHaveLength(0);
+  expect(errors).toEqual([]);
+});

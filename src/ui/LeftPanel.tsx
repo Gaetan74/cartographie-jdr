@@ -107,6 +107,31 @@ function WallOptions() {
   );
 }
 
+function CliffOptions() {
+  const style = useEditor((s) => s.cliffStyle);
+  const height = useEditor((s) => s.cliffHeight);
+  const set = useEditor.getState().set;
+  return (
+    <div className="panel-section">
+      <div className="panel-title">Falaises et relief</div>
+      <div className="segmented" role="group" aria-label="Style de falaise">
+        {(
+          [
+            ['earth', 'Terre'],
+            ['rock', 'Roche'],
+          ] as const
+        ).map(([id, label]) => (
+          <button key={id} aria-pressed={style === id} onClick={() => set({ cliffStyle: id })} style={{ flex: 1 }}>
+            {label}
+          </button>
+        ))}
+      </div>
+      <Slider label="Hauteur" min={0.2} max={2} step={0.1} value={height} format={(v) => `${v.toFixed(1)}`} onChange={(cliffHeight) => set({ cliffHeight })} />
+      <p className="hint">Glisse pour tracer le bord du haut. La paroi tombe à droite du sens de tracé ; inverse-la avec F une fois la falaise sélectionnée. Reviens au point de départ pour fermer la boucle : un plateau (F en fait un trou).</p>
+    </div>
+  );
+}
+
 function DoorOptions() {
   const kind = useEditor((s) => s.openingKind);
   const width = useEditor((s) => s.openingWidth);
@@ -267,6 +292,7 @@ export function LeftPanel() {
       {tool === 'terrain' && <TerrainOptions />}
       {tool === 'wall' && <WallOptions />}
       {tool === 'door' && <DoorOptions />}
+      {tool === 'cliff' && <CliffOptions />}
       <Library />
     </aside>
   );

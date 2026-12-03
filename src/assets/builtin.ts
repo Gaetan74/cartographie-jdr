@@ -113,7 +113,7 @@ interface Src {
 
 function treeCanopy(cx: number, cy: number, R: number, seed: number, grad = 'leaf'): string {
   const r = rand(seed);
-  const lobes = 11;
+  const lobes = Math.max(11, Math.round(R / 5.5));
   let d = '';
   for (let i = 0; i <= lobes; i++) {
     const a = (i / lobes) * Math.PI * 2;
@@ -143,6 +143,24 @@ function treeCanopy(cx: number, cy: number, R: number, seed: number, grad = 'lea
     if (r() > 0.35 + shadow * 0.55) continue;
     const s = R * (0.05 + r() * 0.04);
     out += `<path d="M${(x - s).toFixed(1)} ${y.toFixed(1)} a${s.toFixed(1)} ${(s * 0.8).toFixed(1)} 0 1 1 ${(s * 1.6).toFixed(1)} ${(s * 0.3).toFixed(1)}" fill="none" stroke="#2c4a1c" stroke-width="1.5" stroke-opacity="0.7"/>`;
+  }
+  // festons intérieurs : un second contour de bosses, côté ombre
+  {
+    const ri = R * 0.62;
+    const n = Math.max(7, Math.round(ri / 6));
+    let inner = '';
+    for (let i = 0; i <= n; i++) {
+      const a = Math.PI * -0.15 + (i / n) * Math.PI * 1.25;
+      const x = cx + Math.cos(a) * ri;
+      const y = cy + Math.sin(a) * ri;
+      if (i === 0) inner += `M${x.toFixed(1)} ${y.toFixed(1)}`;
+      else {
+        const am = a - (Math.PI * 1.25) / n / 2;
+        const bulge = ri * 1.09;
+        inner += ` Q${(cx + Math.cos(am) * bulge).toFixed(1)} ${(cy + Math.sin(am) * bulge).toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)}`;
+      }
+    }
+    out += `<path d="${inner}" fill="none" stroke="#2c4a1c" stroke-width="1.8" stroke-opacity="0.6"/>`;
   }
   out += `</g>`;
   out += `<path d="${d} Z" fill="#000" stroke="none" filter="url(#wc)"/>`;

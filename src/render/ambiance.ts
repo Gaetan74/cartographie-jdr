@@ -53,3 +53,83 @@ export function ambianceCanvas(mapW: number, mapH: number): HTMLCanvasElement {
   cache.set(key, c);
   return c;
 }
+
+/** Distance au bord, normalisée : 0 au bord, 1 au centre */
+function centerness(x: number, y: number, w: number, h: number) {
+  const nx = (x / w) * 2 - 1;
+  const ny = (y / h) * 2 - 1;
+  // ellipse adaptée à la forme de la carte
+  return Math.max(0, 1 - Math.sqrt(nx * nx + ny * ny) / Math.SQRT2);
+}
+
+const fogNoise = fbm(1024, 4, 3, 1234);
+const fogCache = new Map<string, HTMLCanvasElement>();
+const glowCache = new Map<string, HTMLCanvasElement>();
+
+/**
+ * Brume colorée sur les bords (mode normal, transparente au centre) :
+ * violet en haut, bleu-vert en bas, en nappes irrégulières.
+ */
+export function fogCanvas(mapW: number, mapH: number): HTMLCanvasElement {
+  const key = `${mapW}x${mapH}`;
+  const hit = fogCache.get(key);
+  if (hit) return hit;
+  const w = Math.max(1, Math.round(mapW * PPC));
+  const h = Math.max(1, Math.round(mapH * PPC));
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext('2d')!;
+  const img = ctx.createImageData(w, h);
+  const d = img.data;
+  // sur une petite carte, la brume ne mange que les bords
+  const reach = Math.min(1, 14 / Math.min(mapW, mapH));
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const cn = centerness(x, y, w, h);
+      const n = fogNoise(x * 0.8, y * 0.8);
+      let a = (0.62 - cn + (n - 0.5) * 0.5) * 1.6;
+      a = Math.max(0, Math.min(0.62, a)) * (0.55 + reach * 0.45);
+      const t = y / h; // violet en haut → bleu-vert en bas
+      const i = (y * w + x) * 4;
+      d[i] = 92 - t * 30 + (n - 0.5) * 30;
+      d[i + 1] = 78 + t * 30;
+      d[i + 2] = 138 - t * 20;
+      d[i + 3] = a * 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  fogCache.set(key, c);
+  return c;
+}
+
+/** Lumière chaude au centre (mode « superposition claire » / screen) */
+export function glowCanvas(mapW: number, mapH: number): HTMLCanvasElement {
+  const key = `${mapW}x${mapH}`;
+  const hit = glowCache.get(key);
+  if (hit) return hit;
+  const w = Math.max(1, Math.round(mapW * PPC));
+  const h = Math.max(1, Math.round(mapH * PPC));
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext('2d')!;
+  const img = ctx.createImageData(w, h);
+  const d = img.data;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const cn = centerness(x, y, w, h);
+      const n = blotch(x * 0.9 + 300, y * 0.9 + 300);
+      const k = Math.max(0, Math.min(1, cn * 1.25 - 0.15 + (n - 0.5) * 0.6));
+      const v = k * k;
+      const i = (y * w + x) * 4;
+      d[i] = 120 * v;
+      d[i + 1] = 105 * v;
+      d[i + 2] = 20 * v;
+      d[i + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  glowCache.set(key, c);
+  return c;
+}

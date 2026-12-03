@@ -17,6 +17,7 @@ import { getAsset } from '../state/assets';
 import { currentLevel, useEditor, type SelectionRef, type ToolId } from '../state/store';
 import { CELL } from '../render/scene';
 import { hitTest, itemsInRect } from './hit';
+import { smoothPath } from '../render/cliffDecor';
 
 export interface PointerInfo {
   /** Position en cases */
@@ -185,6 +186,106 @@ function createWallTool(): Tool {
     reset() {
       finishPoly();
       dragStart = null;
+      hover = null;
+    },
+  };
+}
+
+// ─── Falaises ────────────────────────────────────────────────────────────
+/** Simplifie un tracé à main levée (Douglas-Peucker) */
+function simplify(pts: Vec2[], tol: number): Vec2[] {
+  if (pts.length < 3) return pts;
+  const a = pts[0];
+  const b = pts[pts.length - 1];
+  let best = -1;
+  let idx = 0;
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const L = Math.hypot(dx, dy) || 1e-9;
+  for (let i = 1; i < pts.length - 1; i++) {
+    const d = Math.abs((pts[i].x - a.x) * dy - (pts[i].y - a.y) * dx) / L;
+    if (d > best) {
+      best = d;
+      idx = i;
+    }
+  }
+  if (best <= tol) return [a, b];
+  return [...simplify(pts.slice(0, idx + 1), tol).slice(0, -1), ...simplify(pts.slice(idx), tol)];
+}
+
+function createCliffTool(): Tool {
+  let stroke: Vec2[] | null = null;
+  let hover: Vec2 | null = null;
+  let pixel = 0.01;
+
+  const commit = () => {
+    const pts = stroke;
+    stroke = null;
+    if (!pts || pts.length < 2) return;
+    let total = 0;
+    for (let i = 1; i < pts.length; i++) total += dist(pts[i], pts[i - 1]);
+    if (total < 0.75) return;
+    const closed = pts.length > 4 && dist(pts[0], pts[pts.length - 1]) < 0.7 && total > 3;
+    let simple: Vec2[];
+    if (closed) {
+      // boucle : coupe au point le plus éloigné du départ, puis simplifie chaque moitié
+      let far = 1;
+      for (let i = 1; i < pts.length; i++) if (dist(pts[i], pts[0]) > dist(pts[far], pts[0])) far = i;
+      simple = [...simplify(pts.slice(0, far + 1), 0.06).slice(0, -1), ...simplify(pts.slice(far), 0.06).slice(0, -1)];
+    } else simple = simplify(pts, 0.06);
+    const layer = targetLayer(level(), ['floor', 'terrain']);
+    if (!layer) return;
+    const { cliffHeight, cliffStyle } = st();
+    st().edit((lv) => {
+      lv.cliffs.push({
+        id: uid('cl'),
+        layerId: layer.id,
+        points: simple.map((p) => ({ x: Math.round(p.x * 100) / 100, y: Math.round(p.y * 100) / 100 })),
+        closed,
+        height: cliffHeight,
+        flip: false,
+        style: cliffStyle,
+      });
+    });
+  };
+
+  return {
+    id: 'cliff',
+    cursor: 'crosshair',
+    down(e) {
+      pixel = e.pixel;
+      if (e.button !== 0) return;
+      stroke = [{ ...e.p }];
+    },
+    move(e, pressed) {
+      pixel = e.pixel;
+      hover = { ...e.p };
+      if (!stroke || !pressed) return;
+      if (dist(e.p, stroke[stroke.length - 1]) >= 0.2) stroke.push({ ...e.p });
+    },
+    up(e) {
+      if (!stroke) return;
+      if (dist(e.p, stroke[stroke.length - 1]) > 0.05) stroke.push({ ...e.p });
+      commit();
+    },
+    key(e) {
+      if (e.key === 'Escape' && stroke) {
+        stroke = null;
+        return true;
+      }
+      return false;
+    },
+    overlay(g) {
+      if (stroke && stroke.length > 1) {
+        g.moveTo(W(stroke[0].x), W(stroke[0].y));
+        for (const p of stroke.slice(1)) g.lineTo(W(p.x), W(p.y));
+        g.stroke({ width: 3 * pixel * CELL, color: ACCENT });
+        if (stroke.length > 4) g.circle(W(stroke[0].x), W(stroke[0].y), 0.7 * CELL).stroke({ width: 2 * pixel * CELL, color: 0x9fd3ae, alpha: 0.6 });
+      }
+      if (hover) crosshair(g, hover, pixel);
+    },
+    reset() {
+      stroke = null;
       hover = null;
     },
   };
@@ -460,12 +561,14 @@ export function deleteSelection() {
   const ids = (k: SelectionRef['kind']) => new Set(sel.filter((s) => s.kind === k).map((s) => s.id));
   const objects = ids('object');
   const walls = ids('wall');
+  const cliffs = ids('cliff');
   const openings = ids('opening');
   const lights = ids('light');
   const notes = ids('note');
   st().edit((lv) => {
     lv.objects = lv.objects.filter((o) => !objects.has(o.id));
     lv.walls = lv.walls.filter((w) => !walls.has(w.id));
+    lv.cliffs = lv.cliffs.filter((c) => !cliffs.has(c.id));
     lv.openings = lv.openings.filter((o) => !openings.has(o.id) && !walls.has(o.wallId));
     lv.lights = lv.lights.filter((l) => !lights.has(l.id));
     lv.notes = lv.notes.filter((n) => !notes.has(n.id));
@@ -482,10 +585,12 @@ export function rotateSelection(deg: number) {
 }
 
 export function mirrorSelection() {
-  const ids = new Set(st().selection.filter((s) => s.kind === 'object').map((s) => s.id));
+  const ids = new Set(st().selection.filter((s) => s.kind === 'object' || s.kind === 'cliff').map((s) => s.id));
   if (!ids.size) return;
   st().edit((lv) => {
     for (const o of lv.objects) if (ids.has(o.id)) o.mirror = !o.mirror;
+    // falaise : le côté bas passe de l'autre côté
+    for (const c of lv.cliffs) if (ids.has(c.id)) c.flip = !c.flip;
   });
 }
 
@@ -508,6 +613,13 @@ export function duplicateSelection() {
           lv.walls.push({ ...JSON.parse(JSON.stringify(w)), id, points: w.points.map((p) => ({ x: p.x + 1, y: p.y + 1 })) });
           next.push({ kind: 'wall', id });
         }
+      } else if (s.kind === 'cliff') {
+        const c = lv.cliffs.find((x) => x.id === s.id);
+        if (c) {
+          const id = uid('cl');
+          lv.cliffs.push({ ...JSON.parse(JSON.stringify(c)), id, points: c.points.map((p) => ({ x: p.x + 1, y: p.y + 1 })) });
+          next.push({ kind: 'cliff', id });
+        }
       } else if (s.kind === 'light') {
         const l = lv.lights.find((x) => x.id === s.id);
         if (l) {
@@ -527,6 +639,7 @@ export function moveSelection(dx: number, dy: number) {
   st().edit((lv) => {
     for (const o of lv.objects) if (has('object', o.id)) o.position = { x: o.position.x + dx, y: o.position.y + dy };
     for (const w of lv.walls) if (has('wall', w.id)) w.points = w.points.map((p) => ({ x: p.x + dx, y: p.y + dy }));
+    for (const c of lv.cliffs) if (has('cliff', c.id)) c.points = c.points.map((p) => ({ x: p.x + dx, y: p.y + dy }));
     for (const l of lv.lights) if (has('light', l.id)) l.position = { x: l.position.x + dx, y: l.position.y + dy };
     for (const n of lv.notes) if (has('note', n.id)) n.position = { x: n.position.x + dx, y: n.position.y + dy };
   });
@@ -604,6 +717,10 @@ function createSelectTool(): Tool {
         for (const w of lv.walls) {
           const b = base.walls.find((x) => x.id === w.id);
           if (b && has('wall', w.id)) w.points = b.points.map((p) => ({ x: p.x + dx, y: p.y + dy }));
+        }
+        for (const c of lv.cliffs) {
+          const b = base.cliffs.find((x) => x.id === c.id);
+          if (b && has('cliff', c.id)) c.points = b.points.map((p) => ({ x: p.x + dx, y: p.y + dy }));
         }
         for (const l of lv.lights) {
           const b = base.lights.find((x) => x.id === l.id);
@@ -696,6 +813,14 @@ function createSelectTool(): Tool {
           for (const [a, b] of wallSegments(w)) g.moveTo(W(a.x), W(a.y)).lineTo(W(b.x), W(b.y));
           g.stroke({ width: W(w.thickness) + 8 * pixel * CELL, color: ACCENT, alpha: 0.35 });
           for (const p of w.points) g.circle(W(p.x), W(p.y), 5 * pixel * CELL).fill(ACCENT);
+        } else if (s.kind === 'cliff') {
+          const c = lv.cliffs.find((x) => x.id === s.id);
+          if (!c) continue;
+          const pts = smoothPath(c.points, c.closed, 2);
+          g.moveTo(W(pts[0].x), W(pts[0].y));
+          for (const p of pts.slice(1)) g.lineTo(W(p.x), W(p.y));
+          if (c.closed) g.closePath();
+          g.stroke({ width: W(c.height) + 8 * pixel * CELL, color: ACCENT, alpha: 0.3 });
         } else if (s.kind === 'opening') {
           const o = lv.openings.find((x) => x.id === s.id);
           const wall = o && lv.walls.find((w) => w.id === o.wallId);
@@ -731,6 +856,7 @@ export function createTools(): Record<Exclude<ToolId, 'pan'>, Tool> {
   return {
     select: createSelectTool(),
     wall: createWallTool(),
+    cliff: createCliffTool(),
     door: createDoorTool(),
     terrain: createTerrainTool(),
     object: createObjectTool(),

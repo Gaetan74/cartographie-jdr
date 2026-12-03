@@ -11,6 +11,7 @@ export const editorRef: { current: EditorView | null } = { current: null };
 const HINTS: Record<string, [string, string]> = {
   select: ['Sélection', 'Clic pour choisir · glisser pour déplacer · R tourner · F miroir · Suppr effacer · Ctrl+D dupliquer'],
   wall: ['Murs', 'Glisse pour une pièce · clics successifs pour un mur libre (Entrée pour finir) · Maj = sans aimant'],
+  cliff: ['Falaises et relief', 'Glisse pour tracer le bord du haut : la paroi tombe à droite du sens de tracé · boucle = plateau · F inverse le côté bas'],
   door: ['Portes et fenêtres', 'Clique sur un mur : l\'ouverture le coupe toute seule'],
   terrain: ['Pinceau de terrain', 'Peins en glissant · les textures se fondent entre elles'],
   object: ['Objets', 'Clique pour poser l\'objet choisi · R tourner · F miroir · Maj = sans aimant'],

@@ -1,6 +1,7 @@
 import { dist, distanceToWall, openingGeometry } from '../model/geometry';
 import type { AssetDef, Layer, Level, PlacedObject, Vec2 } from '../model/types';
 import type { SelectionRef } from '../state/store';
+import { distanceToCliff } from '../render/cliffDecor';
 
 /** Le point est-il dans l'empreinte (tournée) de l'objet ? */
 export function pointInObject(o: PlacedObject, asset: AssetDef | undefined, p: Vec2): boolean {
@@ -59,6 +60,10 @@ export function hitTest(
     if (pointInObject(o, getAsset(o.assetId), p)) return { kind: 'object', id: o.id };
   }
   if (wallHit) return { kind: 'wall', id: wallHit.id };
+  for (let i = level.cliffs.length - 1; i >= 0; i--) {
+    const c = level.cliffs[i];
+    if (ok(c.layerId) && distanceToCliff(c, p) <= Math.max(c.height * 0.6, tolerance)) return { kind: 'cliff', id: c.id };
+  }
   return null;
 }
 
@@ -73,6 +78,7 @@ export function itemsInRect(level: Level, a: Vec2, b: Vec2, mode: 'gm' | 'player
   const out: SelectionRef[] = [];
   for (const o of level.objects) if (ok(o.layerId) && inside(o.position)) out.push({ kind: 'object', id: o.id });
   for (const w of level.walls) if (ok(w.layerId) && w.points.every(inside)) out.push({ kind: 'wall', id: w.id });
+  for (const c of level.cliffs) if (ok(c.layerId) && c.points.every(inside)) out.push({ kind: 'cliff', id: c.id });
   for (const l of level.lights) if (ok(l.layerId) && inside(l.position)) out.push({ kind: 'light', id: l.id });
   for (const n of level.notes) if (ok(n.layerId) && inside(n.position)) out.push({ kind: 'note', id: n.id });
   return out;

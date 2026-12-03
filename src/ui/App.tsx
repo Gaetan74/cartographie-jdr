@@ -16,6 +16,7 @@ const TOOLS: { id: ToolId; label: string; key: string; icon: string }[] = [
   { id: 'select', label: 'Sélection', key: 'V', icon: 'select' },
   { id: 'wall', label: 'Murs', key: 'W', icon: 'wall' },
   { id: 'door', label: 'Portes et fenêtres', key: 'D', icon: 'door' },
+  { id: 'cliff', label: 'Falaises et relief', key: 'K', icon: 'cliff' },
   { id: 'terrain', label: 'Pinceau de terrain', key: 'B', icon: 'terrain' },
   { id: 'object', label: 'Objets', key: 'O', icon: 'object' },
   { id: 'light', label: 'Lumières', key: 'L', icon: 'light' },

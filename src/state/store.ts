@@ -1,11 +1,11 @@
 import { create } from 'zustand';
 import { produce, type Draft } from 'immer';
 import { createDoc } from '../model/doc';
-import type { AssetDef, Level, MapDoc, OpeningKind, WallStyle } from '../model/types';
+import type { AssetDef, CliffStyle, Level, MapDoc, OpeningKind, WallStyle } from '../model/types';
 
-export type ToolId = 'select' | 'wall' | 'door' | 'terrain' | 'object' | 'light' | 'note' | 'pan';
+export type ToolId = 'select' | 'wall' | 'cliff' | 'door' | 'terrain' | 'object' | 'light' | 'note' | 'pan';
 
-export type SelectionKind = 'object' | 'wall' | 'opening' | 'light' | 'note';
+export type SelectionKind = 'object' | 'wall' | 'cliff' | 'opening' | 'light' | 'note';
 export interface SelectionRef {
   kind: SelectionKind;
   id: string;
@@ -40,6 +40,8 @@ export interface EditorState {
   brush: BrushSettings;
   wallStyle: WallStyle;
   wallThickness: number;
+  cliffHeight: number;
+  cliffStyle: CliffStyle;
   openingKind: OpeningKind;
   openingWidth: number;
   /** Asset choisi pour l'outil Objet */
@@ -96,6 +98,8 @@ export const useEditor = create<EditorState>()((set, get) => ({
   brush: { textureId: 'dirt', radius: 1.5, strength: 0.5, softness: 0.7, erase: false },
   wallStyle: 'stone',
   wallThickness: 0.25,
+  cliffHeight: 0.6,
+  cliffStyle: 'earth',
   openingKind: 'door',
   openingWidth: 1,
   placingAssetId: null,

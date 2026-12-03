@@ -73,6 +73,32 @@ const generators: Record<string, (ctx: CanvasRenderingContext2D) => void> = {
       });
     }
 
+    // petits gribouillis ondulés, comme le crayon qui « remplit » l'herbe
+    const q = rng(91);
+    ctx.strokeStyle = 'rgba(48,60,26,0.5)';
+    ctx.lineWidth = 1.2;
+    for (let i = 0; i < 110; i++) {
+      const x = q() * TILE_PX;
+      const y = q() * TILE_PX;
+      const len = 8 + q() * 10;
+      const amp = 1.6 + q() * 1.4;
+      const ang = (q() - 0.5) * 0.8;
+      const ca = Math.cos(ang);
+      const sa = Math.sin(ang);
+      wrapped((dx, dy) => {
+        ctx.beginPath();
+        for (let k = 0; k <= 8; k++) {
+          const t = k / 8;
+          const lx = t * len;
+          const ly = Math.sin(t * Math.PI * 3) * amp;
+          const px = x + dx + lx * ca - ly * sa;
+          const py = y + dy + lx * sa + ly * ca;
+          if (k === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+      });
+    }
     // touffes d'herbe à l'encre, éparses, comme dessinées à la plume
     const t = rng(77);
     ctx.strokeStyle = 'rgba(52,66,28,0.62)';
