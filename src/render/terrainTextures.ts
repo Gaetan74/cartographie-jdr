@@ -53,7 +53,94 @@ function wrapped(draw: (dx: number, dy: number) => void) {
   for (const dx of [-TILE_PX, 0, TILE_PX]) for (const dy of [-TILE_PX, 0, TILE_PX]) draw(dx, dy);
 }
 
+/**
+ * Pierres posées (Voronoï périodique) : `n` germes par côté de tuile.
+ * Chaque pierre a sa teinte, un modelé éclairé du haut à gauche, un joint
+ * sombre et irrégulier.
+ */
+function stones(ctx: CanvasRenderingContext2D, n: number, seed: number, palette: RGB[], mortar: RGB, joint: number, jitter = 0.8) {
+  const S = TILE_PX;
+  const r = rng(seed);
+  const cell = S / n;
+  const pts: { x: number; y: number; c: RGB; v: number }[] = [];
+  for (let j = 0; j < n; j++) {
+    for (let i = 0; i < n; i++) {
+      const base = palette[Math.floor(r() * palette.length)];
+      pts.push({
+        x: (i + 0.5 + (r() - 0.5) * jitter) * cell,
+        y: (j + 0.5 + (r() - 0.5) * jitter) * cell,
+        c: base,
+        v: (r() - 0.5) * 26,
+      });
+    }
+  }
+  const grain = fbm(S, 64, 2, seed + 3);
+  const wob = fbm(S, 16, 2, seed + 5);
+  const img = ctx.createImageData(S, S);
+  for (let y = 0; y < S; y++) {
+    for (let x = 0; x < S; x++) {
+      // bords des pierres légèrement ondulés
+      const wx = x + (wob(x, y) - 0.5) * cell * 0.35;
+      const wy = y + (wob(x + 97, y + 31) - 0.5) * cell * 0.35;
+      const gi = Math.floor(wx / cell);
+      const gj = Math.floor(wy / cell);
+      let d1 = Infinity;
+      let d2 = Infinity;
+      let best = pts[0];
+      let bdx = 0;
+      let bdy = 0;
+      for (let oj = -2; oj <= 2; oj++) {
+        for (let oi = -2; oi <= 2; oi++) {
+          const ii = gi + oi;
+          const jj = gj + oj;
+          const p = pts[(((jj % n) + n) % n) * n + (((ii % n) + n) % n)];
+          const px = p.x + Math.floor(ii / n) * S;
+          const py = p.y + Math.floor(jj / n) * S;
+          const dx = wx - px;
+          const dy = wy - py;
+          const d = dx * dx + dy * dy;
+          if (d < d1) {
+            d2 = d1;
+            d1 = d;
+            best = p;
+            bdx = dx;
+            bdy = dy;
+          } else if (d < d2) d2 = d;
+        }
+      }
+      const edge = Math.sqrt(d2) - Math.sqrt(d1); // ≈ 2 × distance au joint
+      const g = (grain(x, y) - 0.5) * 22;
+      const i = (y * S + x) * 4;
+      if (edge < joint) {
+        const m = (grain(x * 2, y * 2) - 0.5) * 20;
+        img.data[i] = mortar[0] + m;
+        img.data[i + 1] = mortar[1] + m;
+        img.data[i + 2] = mortar[2] + m;
+      } else {
+        // modelé : clair en haut à gauche, sombre en bas à droite, et près du joint
+        const rad = Math.sqrt(d1) / cell;
+        const lit = (-(bdx + bdy) / cell) * 18;
+        const rim = Math.max(0, 1 - (edge - joint) / (joint * 2.5)) * -26;
+        const v = best.v + lit + rim + g - rad * 6;
+        img.data[i] = best.c[0] + v;
+        img.data[i + 1] = best.c[1] + v;
+        img.data[i + 2] = best.c[2] + v;
+      }
+      img.data[i + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
 const generators: Record<string, (ctx: CanvasRenderingContext2D) => void> = {
+  cobble(ctx) {
+    // pavés : ~4 par case
+    stones(ctx, 10, 101, [hex('#a49a8c'), hex('#978d80'), hex('#b0a596'), hex('#8c8378'), hex('#a89c88')], hex('#5d5246'), 4);
+  },
+  flagstone(ctx) {
+    // pierres plates irrégulières : un peu plus d'une par case
+    stones(ctx, 6, 113, [hex('#b9b1a5'), hex('#aca395'), hex('#c2b8a8'), hex('#a39b90')], hex('#6a6152'), 4.5, 0.95);
+  },
   grass(ctx) {
     watercolor(ctx, hex('#b3c565'), hex('#6f9440'), 11);
     const r = rng(5);

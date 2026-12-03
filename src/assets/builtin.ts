@@ -29,6 +29,7 @@ const DEFS = `
 <feDisplacementMap in="SourceGraphic" in2="n" scale="2.5" xChannelSelector="R" yChannelSelector="G" result="d"/>
 <feDropShadow dx="5" dy="6" stdDeviation="3.5" flood-color="#3b2a63" flood-opacity="0.42"/>
 </filter>
+<filter id="sh" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="7"/></filter>
 <filter id="wc" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.08" numOctaves="3" seed="8"/><feColorMatrix values="0 0 0 0 0.1  0 0 0 0 0.05  0 0 0 0 0  0 0 0 0.35 -0.05"/><feComposite in2="SourceGraphic" operator="in"/></filter>`;
 
 function svg(wCells: number, hCells: number, body: string): string {
@@ -129,6 +130,8 @@ function treeCanopy(cx: number, cy: number, R: number, seed: number, grad = 'lea
   }
   const cid = `cc${seed}`;
   let out = `<clipPath id="${cid}"><path d="${d} Z"/></clipPath>`;
+  // grande ombre portée au sol
+  out += `<circle cx="${cx + R * 0.26}" cy="${cy + R * 0.32}" r="${R * 0.9}" fill="#141226" fill-opacity="0.62" stroke="none" filter="url(#sh)"/>`;
   out += `<path d="${d} Z" fill="url(#${grad})" stroke="none"/>`;
   out += `<g clip-path="url(#${cid})">`;
   // ombre propre en bas à droite (la lumière vient du haut à gauche)
@@ -409,7 +412,8 @@ ${shine('M26 36 A30 30 0 0 1 46 22', '#d8d3ca', 0.6)}`,
   },
   {
     id: 'rocher', name: 'Rocher', category: 'paysage', tags: ['rocher', 'pierre'], w: 2, h: 2, blocksSight: true,
-    body: `<path d="M36 64 L76 26 L136 28 L176 66 L172 136 L124 176 L58 170 L22 122 Z" fill="url(#stoneD)" stroke-width="${SW + 1}"/>
+    body: `<ellipse cx="108" cy="112" rx="80" ry="74" fill="#141226" fill-opacity="0.55" stroke="none" filter="url(#sh)"/>
+<path d="M36 64 L76 26 L136 28 L176 66 L172 136 L124 176 L58 170 L22 122 Z" fill="url(#stoneD)" stroke-width="${SW + 1}"/>
 <path d="M36 64 L76 26 L136 28 L176 66 L172 136 L124 176 L58 170 L22 122 Z" fill="#000" stroke="none" filter="url(#wc)"/>
 <path d="M76 26 L96 82 L36 64 Z" fill="#c3c9d3" stroke-width="3"/>
 <path d="M96 82 L136 28 L176 66 Z" fill="#a9b0bc" stroke-width="3"/>
@@ -550,6 +554,8 @@ export const TERRAIN_TEXTURES: TerrainTextureDef[] = [
   { id: 'grass', name: 'Herbe', color: '#8fae4f' },
   { id: 'dirt', name: 'Terre', color: '#b89a72' },
   { id: 'stone', name: 'Dalles', color: '#a39e96' },
+  { id: 'cobble', name: 'Pavés', color: '#9d9386' },
+  { id: 'flagstone', name: 'Pierres plates', color: '#b2a99c' },
   { id: 'planks', name: 'Plancher', color: '#a8794a' },
   { id: 'sand', name: 'Sable', color: '#dcc690' },
   { id: 'water', name: 'Eau', color: '#5d8fb0' },

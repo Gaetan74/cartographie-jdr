@@ -34,6 +34,7 @@ export interface SceneOptions {
 interface LayerNode {
   container: Container;
   shadow?: Graphics;
+  ao?: Graphics;
   cliffShadow?: Graphics;
   cliffs?: Graphics;
   walls?: Graphics;
@@ -234,12 +235,15 @@ export class MapScene {
         node.shadow.alpha = 0.4;
         node.walls = new Graphics();
         node.openings = new Graphics();
-        node.container.addChild(node.shadow, node.walls, node.openings);
+        // ombre douce au pied des murs, des deux côtés (sans filtre : identique à tout zoom)
+        node.ao = new Graphics();
+        node.container.addChild(node.ao, node.shadow, node.walls, node.openings);
       }
       const shadow = node.shadow!;
       const g = node.walls;
       const og = node.openings!;
       shadow.clear();
+      node.ao!.clear();
       g.clear();
       og.clear();
       og.removeChildren().forEach((c) => c.destroy());
@@ -268,6 +272,17 @@ export class MapScene {
         run.closed ? [] : [run.points[0], run.points[run.points.length - 1]].filter((p) => !gaps.some((q) => same(p, q)));
 
       const inkW = 0.05 * CELL;
+      // 0. occlusion : bandes concentriques très légères, plus sombres près du mur
+      const ao = node.ao!;
+      for (let k = 6; k >= 1; k--) {
+        for (const { wall, runs } of prepared) {
+          const t = wall.thickness * CELL + k * 0.12 * CELL;
+          for (const run of runs) {
+            traceRun(ao, run);
+            ao.stroke({ width: t, color: 0x1e1830, alpha: 0.11, join: 'round', cap: 'round' });
+          }
+        }
+      }
       // 1. ombre portée violette
       for (const { wall, runs, gaps } of prepared) {
         const t = wall.thickness * CELL + inkW * 2;
