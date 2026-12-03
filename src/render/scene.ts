@@ -2,6 +2,7 @@ import { BlurFilter, Container, Graphics, Sprite, Text, Texture } from 'pixi.js'
 import { cutWall, openingGeometry, type WallPiece } from '../model/geometry';
 import type { AssetDef, Layer, Level, MapDoc, Vec2, Wall, WallStyle } from '../model/types';
 import { assetTexture, cachedAssetTexture } from './assetTextures';
+import { drawWallDecor } from './wallDecor';
 import { drawTerrainRegion, terrainDiff, type CellRect } from './terrainCompose';
 
 /** Unités du monde Pixi par case */
@@ -12,8 +13,7 @@ const TERRAIN_TILE = 4;
 const INK = 0x2b2620;
 const SHADOW = 0x3b2a63;
 
-const WALL_FILL: Record<WallStyle, number> = { stone: 0x5d5862, wood: 0x7a5230, cave: 0x4b4540 };
-const WALL_HIGHLIGHT: Record<WallStyle, number> = { stone: 0x7d7884, wood: 0x9a6c42, cave: 0x5f5852 };
+const WALL_FILL: Record<WallStyle, number> = { stone: 0x4e4954, wood: 0x6b4527, cave: 0x443e39 };
 
 export interface SceneOptions {
   mode: 'gm' | 'player';
@@ -284,13 +284,9 @@ export class MapScene {
           for (const p of caps(run, gaps)) g.rect(p.x * CELL - t / 2, p.y * CELL - t / 2, t, t).fill(WALL_FILL[wall.style]);
         }
       }
-      // 4. reflet clair au centre, pour le relief
-      for (const { wall, runs } of prepared) {
-        const t = wall.thickness * CELL;
-        for (const run of runs) {
-          traceRun(g, run);
-          g.stroke({ width: Math.max(2, t * 0.22), color: WALL_HIGHLIGHT[wall.style], join: 'round', cap: 'round', alpha: 0.7 });
-        }
+      // 4. habillage : pierres, planches et poteaux, roche
+      for (const { wall, runs, gaps } of prepared) {
+        drawWallDecor(g, wall, runs, (p) => !gaps.some((q) => same(p, q)), CELL);
       }
       // 5. ouvertures
       for (const wall of walls) {
@@ -303,20 +299,43 @@ export class MapScene {
           const piece = new Graphics();
           piece.position.set(geom.a.x * CELL, geom.a.y * CELL);
           piece.rotation = geom.angle;
+          const jamb = (x: number) =>
+            piece.rect(x - t * 0.35, -t * 0.6, t * 0.7, t * 1.2).fill(0x5e3d22).stroke({ width: 3, color: INK });
           if (o.kind === 'door') {
-            const dt = Math.max(6, t * 0.55);
+            const dt = Math.max(7, t * 0.6);
+            const leaf = (w: number, h: number, x: number, y: number) => {
+              piece.rect(x, y, w, h).fill(0xa8784a).stroke({ width: 3, color: INK });
+              // planches et traverses
+              const vertical = h > w;
+              const n = Math.max(2, Math.round((vertical ? h : w) / 22));
+              for (let i = 1; i < n; i++) {
+                if (vertical) piece.moveTo(x + 1.5, y + (h * i) / n).lineTo(x + w - 1.5, y + (h * i) / n);
+                else piece.moveTo(x + (w * i) / n, y + 1.5).lineTo(x + (w * i) / n, y + h - 1.5);
+              }
+              piece.stroke({ width: 1.5, color: 0x6b4626 });
+              if (vertical) piece.moveTo(x + w / 2, y + 2).lineTo(x + w / 2, y + h - 2);
+              else piece.moveTo(x + 2, y + h / 2).lineTo(x + w - 2, y + h / 2);
+              piece.stroke({ width: 1.2, color: 0xd6a774, alpha: 0.6 });
+            };
             if (o.state === 'open') {
-              piece.rect(0, -len, dt, len).fill(0xa0764a).stroke({ width: 3, color: INK });
+              leaf(dt, len - 4, 2, -len + 2);
               piece.moveTo(dt, -len).arc(0, 0, len, -Math.PI / 2, 0).stroke({ width: 1.5, color: INK, alpha: 0.35 });
             } else {
-              piece.rect(0, -dt / 2, len, dt).fill(0xa0764a).stroke({ width: 3, color: INK });
-              piece.moveTo(len / 2, -dt / 2).lineTo(len / 2, dt / 2).stroke({ width: 2, color: 0x6b4626 });
-              if (o.state === 'locked') piece.circle(len * 0.78, 0, Math.max(3, dt * 0.25)).fill(0xe0b040).stroke({ width: 2, color: INK });
+              leaf(len, dt, 0, -dt / 2);
+              const knobX = len * 0.8;
+              piece.circle(knobX, 0, Math.max(2.5, dt * 0.18)).fill(o.state === 'locked' ? 0xe0b040 : 0x3a3530).stroke({ width: 1.5, color: INK });
+              if (o.state === 'locked') piece.rect(len * 0.4, -dt / 2 - 2, 5, dt + 4).fill(0x55504a).stroke({ width: 1.5, color: INK });
             }
+            jamb(0);
+            jamb(len);
           } else if (o.kind === 'window') {
-            const wt = Math.max(5, t * 0.4);
-            piece.rect(0, -wt / 2, len, wt).fill(0xcfe6f2).stroke({ width: 3, color: INK });
-            piece.moveTo(len * 0.1, 0).lineTo(len * 0.9, 0).stroke({ width: 1.5, color: 0x6f9ab4 });
+            const wt = Math.max(6, t * 0.45);
+            piece.rect(0, -wt / 2, len, wt).fill(0xa9d3e6).stroke({ width: 3, color: INK });
+            piece.moveTo(len * 0.12, -wt * 0.15).lineTo(len * 0.45, -wt * 0.15).stroke({ width: 2, color: 0xf2fbff, alpha: 0.9 });
+            piece.moveTo(len / 2, -wt / 2).lineTo(len / 2, wt / 2).stroke({ width: 2.5, color: 0x5e3d22 });
+            // rebords de pierre de chaque côté
+            piece.rect(-2, -t * 0.55, 6, t * 1.1).fill(0x8a8490).stroke({ width: 2, color: INK });
+            piece.rect(len - 4, -t * 0.55, 6, t * 1.1).fill(0x8a8490).stroke({ width: 2, color: INK });
           } else if (o.kind === 'secret' && mode === 'gm') {
             const st = t + 10;
             dashedRect(piece, 0, -st / 2, len, st, 0xe0a458);
