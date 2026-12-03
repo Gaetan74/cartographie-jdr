@@ -1,0 +1,193 @@
+import { fbm, rng } from './noise';
+
+/** Une tuile couvre 4×4 cases (128 px par case) */
+export const TILE_PX = 512;
+export const TILE_CELLS = 4;
+
+type RGB = [number, number, number];
+
+const hex = (h: string): RGB => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+
+function makeCanvas(w: number, h: number): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  return c;
+}
+
+/** Fond « aquarelle » : couleur modulée par des taches douces et un grain fin */
+function watercolor(ctx: CanvasRenderingContext2D, light: RGB, dark: RGB, seed: number, contrast = 1) {
+  const S = TILE_PX;
+  const big = fbm(S, 5, 3, seed);
+  const grain = fbm(S, 64, 2, seed + 7);
+  const img = ctx.createImageData(S, S);
+  for (let y = 0; y < S; y++) {
+    for (let x = 0; x < S; x++) {
+      let t = big(x, y);
+      t = Math.max(0, Math.min(1, 0.5 + (t - 0.5) * 2.2 * contrast));
+      const g = (grain(x, y) - 0.5) * 18;
+      const i = (y * S + x) * 4;
+      img.data[i] = light[0] + (dark[0] - light[0]) * t + g;
+      img.data[i + 1] = light[1] + (dark[1] - light[1]) * t + g;
+      img.data[i + 2] = light[2] + (dark[2] - light[2]) * t + g;
+      img.data[i + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
+/** Trace un trait légèrement tremblé, comme à la main */
+function inkLine(ctx: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y1: number, r: () => number, wobble = 1.2) {
+  const n = 6;
+  ctx.beginPath();
+  ctx.moveTo(x0, y0);
+  for (let i = 1; i <= n; i++) {
+    const t = i / n;
+    ctx.lineTo(x0 + (x1 - x0) * t + (r() - 0.5) * wobble, y0 + (y1 - y0) * t + (r() - 0.5) * wobble);
+  }
+  ctx.stroke();
+}
+
+/** Dessine en répétant sur les bords pour que la tuile se raccorde */
+function wrapped(draw: (dx: number, dy: number) => void) {
+  for (const dx of [-TILE_PX, 0, TILE_PX]) for (const dy of [-TILE_PX, 0, TILE_PX]) draw(dx, dy);
+}
+
+const generators: Record<string, (ctx: CanvasRenderingContext2D) => void> = {
+  grass(ctx) {
+    watercolor(ctx, hex('#b3c565'), hex('#6f9440'), 11);
+    const r = rng(5);
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 560; i++) {
+      const x = r() * TILE_PX;
+      const y = r() * TILE_PX;
+      const len = 3 + r() * 5;
+      const a = -Math.PI / 2 + (r() - 0.5) * 1.2;
+      ctx.strokeStyle = r() > 0.5 ? 'rgba(70,100,40,0.45)' : 'rgba(210,225,140,0.5)';
+      ctx.lineWidth = 1.2;
+      wrapped((dx, dy) => {
+        ctx.beginPath();
+        ctx.moveTo(x + dx, y + dy);
+        ctx.lineTo(x + dx + Math.cos(a) * len, y + dy + Math.sin(a) * len);
+        ctx.stroke();
+      });
+    }
+  },
+  dirt(ctx) {
+    watercolor(ctx, hex('#cdb48f'), hex('#9c7f5c'), 21);
+    const r = rng(9);
+    for (let i = 0; i < 160; i++) {
+      const x = r() * TILE_PX;
+      const y = r() * TILE_PX;
+      const s = 1.5 + r() * 3;
+      ctx.fillStyle = 'rgba(120,96,70,0.55)';
+      ctx.strokeStyle = 'rgba(60,45,30,0.5)';
+      ctx.lineWidth = 0.8;
+      wrapped((dx, dy) => {
+        ctx.beginPath();
+        ctx.ellipse(x + dx, y + dy, s, s * 0.7, r() * 3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      });
+    }
+  },
+  stone(ctx) {
+    watercolor(ctx, hex('#bdb6ad'), hex('#8d867f'), 31, 0.8);
+    const r = rng(13);
+    const cell = TILE_PX / TILE_CELLS;
+    // une dalle par case, teinte légèrement variable
+    for (let cy = 0; cy < TILE_CELLS; cy++) {
+      for (let cx = 0; cx < TILE_CELLS; cx++) {
+        ctx.fillStyle = `rgba(${r() > 0.5 ? '255,250,240' : '60,50,70'},${0.06 + r() * 0.08})`;
+        ctx.fillRect(cx * cell + 3, cy * cell + 3, cell - 6, cell - 6);
+      }
+    }
+    ctx.strokeStyle = 'rgba(50,44,52,0.7)';
+    ctx.lineWidth = 2;
+    for (let i = 0; i <= TILE_CELLS; i++) {
+      inkLine(ctx, 0, i * cell, TILE_PX, i * cell, r);
+      inkLine(ctx, i * cell, 0, i * cell, TILE_PX, r);
+    }
+    ctx.strokeStyle = 'rgba(50,44,52,0.25)';
+    ctx.lineWidth = 1;
+    for (let i = 0; i < 40; i++) {
+      const x = r() * TILE_PX;
+      const y = r() * TILE_PX;
+      inkLine(ctx, x, y, x + (r() - 0.5) * 24, y + (r() - 0.5) * 24, r, 2);
+    }
+  },
+  planks(ctx) {
+    watercolor(ctx, hex('#c39363'), hex('#8e6238'), 41, 0.7);
+    const r = rng(17);
+    const rows = 16; // 4 planches par case
+    const h = TILE_PX / rows;
+    ctx.strokeStyle = 'rgba(60,38,20,0.75)';
+    ctx.lineWidth = 1.6;
+    for (let i = 0; i <= rows; i++) inkLine(ctx, 0, i * h, TILE_PX, i * h, r, 0.8);
+    for (let i = 0; i < rows; i++) {
+      const off = r() * TILE_PX;
+      for (const x of [off, (off + TILE_PX / 2) % TILE_PX]) inkLine(ctx, x, i * h, x, (i + 1) * h, r, 0.5);
+      ctx.fillStyle = `rgba(${r() > 0.5 ? '255,230,200' : '70,40,20'},${0.05 + r() * 0.08})`;
+      ctx.fillRect(0, i * h + 1, TILE_PX, h - 2);
+    }
+    ctx.strokeStyle = 'rgba(90,58,30,0.3)';
+    ctx.lineWidth = 0.8;
+    for (let i = 0; i < 120; i++) {
+      const y = r() * TILE_PX;
+      const x = r() * TILE_PX;
+      inkLine(ctx, x, y, x + 20 + r() * 30, y + (r() - 0.5) * 2, r, 0.6);
+    }
+  },
+  sand(ctx) {
+    watercolor(ctx, hex('#ead7a4'), hex('#c9ad74'), 51, 0.7);
+    const r = rng(23);
+    ctx.fillStyle = 'rgba(140,110,60,0.35)';
+    for (let i = 0; i < 1040; i++) ctx.fillRect(r() * TILE_PX, r() * TILE_PX, 1.2, 1.2);
+  },
+  water(ctx) {
+    watercolor(ctx, hex('#7fb0cc'), hex('#3f6f93'), 61, 1.1);
+    const r = rng(29);
+    ctx.strokeStyle = 'rgba(230,245,255,0.45)';
+    ctx.lineWidth = 1.5;
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 72; i++) {
+      const x = r() * TILE_PX;
+      const y = r() * TILE_PX;
+      const w = 10 + r() * 18;
+      wrapped((dx, dy) => {
+        ctx.beginPath();
+        ctx.moveTo(x + dx, y + dy);
+        ctx.quadraticCurveTo(x + dx + w / 2, y + dy - 4, x + dx + w, y + dy);
+        ctx.stroke();
+      });
+    }
+  },
+  snow(ctx) {
+    watercolor(ctx, hex('#f6f8fa'), hex('#cdd8e4'), 71, 0.6);
+  },
+  cave(ctx) {
+    watercolor(ctx, hex('#857d76'), hex('#4f4843'), 81, 1);
+    const r = rng(31);
+    ctx.strokeStyle = 'rgba(35,30,28,0.4)';
+    ctx.lineWidth = 1;
+    for (let i = 0; i < 64; i++) {
+      const x = r() * TILE_PX;
+      const y = r() * TILE_PX;
+      inkLine(ctx, x, y, x + (r() - 0.5) * 30, y + (r() - 0.5) * 30, r, 3);
+    }
+  },
+};
+
+const cache = new Map<string, HTMLCanvasElement>();
+
+/** Tuile de texture (générée une seule fois) */
+export function terrainTile(id: string): HTMLCanvasElement {
+  let c = cache.get(id);
+  if (!c) {
+    c = makeCanvas(TILE_PX, TILE_PX);
+    const ctx = c.getContext('2d')!;
+    (generators[id] ?? generators.grass)(ctx);
+    cache.set(id, c);
+  }
+  return c;
+}

@@ -1,0 +1,96 @@
+import Dexie, { type EntityTable } from 'dexie';
+import type { AssetDef, MapDoc } from '../model/types';
+
+export interface StoredMap {
+  id: string;
+  name: string;
+  updatedAt: number;
+  doc: MapDoc;
+}
+
+/** Image importée par l'utilisateur, gardée dans le navigateur */
+export interface StoredAsset {
+  id: string;
+  name: string;
+  tags: string[];
+  footprint: { w: number; h: number };
+  blob: Blob;
+  createdAt: number;
+}
+
+class CartoDB extends Dexie {
+  maps!: EntityTable<StoredMap, 'id'>;
+  assets!: EntityTable<StoredAsset, 'id'>;
+  meta!: EntityTable<{ key: string; value: string }, 'key'>;
+
+  constructor() {
+    super('cartographie-jdr');
+    this.version(1).stores({
+      maps: 'id, updatedAt',
+      assets: 'id, createdAt',
+      meta: 'key',
+    });
+  }
+}
+
+export const db = new CartoDB();
+
+export async function saveMap(doc: MapDoc): Promise<void> {
+  await db.maps.put({ id: doc.id, name: doc.name, updatedAt: doc.updatedAt, doc });
+  await db.meta.put({ key: 'lastMapId', value: doc.id });
+}
+
+export async function loadLastMap(): Promise<MapDoc | null> {
+  const last = await db.meta.get('lastMapId');
+  if (last) {
+    const m = await db.maps.get(last.value);
+    if (m) return m.doc;
+  }
+  const newest = await db.maps.orderBy('updatedAt').last();
+  return newest?.doc ?? null;
+}
+
+export async function listMaps(): Promise<Pick<StoredMap, 'id' | 'name' | 'updatedAt'>[]> {
+  const all = await db.maps.orderBy('updatedAt').reverse().toArray();
+  return all.map(({ id, name, updatedAt }) => ({ id, name, updatedAt }));
+}
+
+export async function getMap(id: string): Promise<MapDoc | null> {
+  return (await db.maps.get(id))?.doc ?? null;
+}
+
+export async function deleteMap(id: string): Promise<void> {
+  await db.maps.delete(id);
+}
+
+const urlCache = new Map<string, string>();
+
+export function storedAssetToDef(a: StoredAsset): AssetDef {
+  let url = urlCache.get(a.id);
+  if (!url) {
+    url = URL.createObjectURL(a.blob);
+    urlCache.set(a.id, url);
+  }
+  return { id: a.id, name: a.name, category: 'perso', tags: a.tags, footprint: a.footprint, url, builtin: false };
+}
+
+export async function loadUserAssets(): Promise<AssetDef[]> {
+  const all = await db.assets.orderBy('createdAt').toArray();
+  return all.map(storedAssetToDef);
+}
+
+export async function putUserAsset(a: StoredAsset): Promise<AssetDef> {
+  await db.assets.put(a);
+  return storedAssetToDef(a);
+}
+
+export async function getUserAssetBlob(id: string): Promise<StoredAsset | undefined> {
+  return db.assets.get(id);
+}
+
+export async function deleteUserAsset(id: string): Promise<void> {
+  await db.assets.delete(id);
+  const url = urlCache.get(id);
+  if (url) URL.revokeObjectURL(url);
+  urlCache.delete(id);
+}

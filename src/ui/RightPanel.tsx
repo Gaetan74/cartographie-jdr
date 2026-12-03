@@ -1,0 +1,325 @@
+import type { Draft } from 'immer';
+import type { Level, OpeningKind, OpeningState, WallStyle } from '../model/types';
+import { getAsset } from '../state/assets';
+import { currentLevel, useEditor } from '../state/store';
+import { deleteSelection, mirrorSelection, rotateSelection } from '../tools/tools';
+import { Icon } from './icons';
+
+function countFor(level: Level, layerId: string, kind: string): number {
+  switch (kind) {
+    case 'walls':
+      return level.walls.filter((w) => w.layerId === layerId).length;
+    case 'objects':
+    case 'floor':
+      return level.objects.filter((o) => o.layerId === layerId).length;
+    case 'lights':
+      return level.lights.filter((l) => l.layerId === layerId).length;
+    case 'notes':
+      return level.notes.filter((n) => n.layerId === layerId).length;
+    default:
+      return 0;
+  }
+}
+
+function Layers() {
+  const level = useEditor(currentLevel);
+  const active = useEditor((s) => s.activeLayerId);
+  const edit = useEditor.getState().edit;
+  const patch = (id: string, fn: (l: Draft<Level>['layers'][number]) => void) =>
+    edit((lv) => {
+      const l = lv.layers.find((x) => x.id === id);
+      if (l) fn(l);
+    });
+  return (
+    <div className="panel-section">
+      <div className="panel-title">Calques</div>
+      <ul className="layers">
+        {[...level.layers].reverse().map((l) => (
+          <li key={l.id} className={`layer${active === l.id ? ' active' : ''}`}>
+            <button
+              className={`icon-btn${l.visible ? '' : ' off'}`}
+              aria-label={l.visible ? `Masquer ${l.name}` : `Afficher ${l.name}`}
+              aria-pressed={!l.visible}
+              onClick={() => patch(l.id, (x) => void (x.visible = !x.visible))}
+            >
+              <Icon name={l.visible ? 'eye' : 'eyeOff'} size={15} />
+            </button>
+            <button
+              className={`icon-btn${l.locked ? '' : ' off'}`}
+              aria-label={l.locked ? `Déverrouiller ${l.name}` : `Verrouiller ${l.name}`}
+              aria-pressed={l.locked}
+              onClick={() => patch(l.id, (x) => void (x.locked = !x.locked))}
+            >
+              <Icon name={l.locked ? 'lock' : 'unlock'} size={15} />
+            </button>
+            <button className="name" onClick={() => useEditor.getState().set({ activeLayerId: active === l.id ? null : l.id })}>
+              {l.name}
+            </button>
+            {!l.playerVisible && <span className="count" title="Caché aux joueurs">MJ</span>}
+            {l.kind !== 'terrain' && <span className="count">{countFor(level, l.id, l.kind)}</span>}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <label className="field">
+      <span>{label}</span>
+      {children}
+    </label>
+  );
+}
+
+function Properties() {
+  const selection = useEditor((s) => s.selection);
+  const level = useEditor(currentLevel);
+  const edit = useEditor.getState().edit;
+  if (!selection.length) {
+    return (
+      <div className="panel-section">
+        <div className="panel-title">Propriétés</div>
+        <p className="hint">Sélectionne un élément (outil Sélection, V) pour le régler ici.</p>
+      </div>
+    );
+  }
+  if (selection.length > 1) {
+    return (
+      <div className="panel-section">
+        <div className="panel-title">{selection.length} éléments sélectionnés</div>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          <button className="secondary" onClick={() => rotateSelection(90)}>Tourner</button>
+          <button className="secondary" onClick={() => mirrorSelection()}>Miroir</button>
+          <button className="secondary" onClick={() => deleteSelection()}>Supprimer</button>
+        </div>
+      </div>
+    );
+  }
+  const sel = selection[0];
+  const remove = (
+    <button className="secondary" onClick={() => deleteSelection()} style={{ alignSelf: 'flex-start' }}>
+      Supprimer
+    </button>
+  );
+
+  if (sel.kind === 'opening') {
+    const o = level.openings.find((x) => x.id === sel.id);
+    if (!o) return null;
+    const up = (fn: (x: Draft<Level>['openings'][number]) => void) =>
+      edit((lv) => {
+        const x = lv.openings.find((y) => y.id === sel.id);
+        if (x) fn(x);
+      }, `prop:${sel.id}`);
+    const labels: Record<OpeningKind, string> = { door: 'Porte', secret: 'Secrète', window: 'Fenêtre' };
+    return (
+      <div className="panel-section">
+        <div className="panel-title">{labels[o.kind]} sélectionnée</div>
+        <div className="segmented" role="group" aria-label="Type d'ouverture">
+          {(Object.keys(labels) as OpeningKind[]).map((k) => (
+            <button key={k} aria-pressed={o.kind === k} onClick={() => up((x) => void (x.kind = k))} style={{ flex: 1 }}>
+              {labels[k]}
+            </button>
+          ))}
+        </div>
+        <Field label="Largeur">
+          <select value={o.width} onChange={(e) => up((x) => void (x.width = Number(e.target.value)))}>
+            {[0.5, 1, 2, 3].map((w) => (
+              <option key={w} value={w}>
+                {w === 0.5 ? '½ case' : `${w} case${w > 1 ? 's' : ''}`}
+              </option>
+            ))}
+          </select>
+        </Field>
+        {o.kind !== 'window' && (
+          <Field label="État au départ">
+            <select value={o.state} onChange={(e) => up((x) => void (x.state = e.target.value as OpeningState))}>
+              <option value="closed">Fermée</option>
+              <option value="open">Ouverte</option>
+              <option value="locked">Verrouillée</option>
+            </select>
+          </Field>
+        )}
+        {remove}
+      </div>
+    );
+  }
+
+  if (sel.kind === 'wall') {
+    const w = level.walls.find((x) => x.id === sel.id);
+    if (!w) return null;
+    const up = (fn: (x: Draft<Level>['walls'][number]) => void) =>
+      edit((lv) => {
+        const x = lv.walls.find((y) => y.id === sel.id);
+        if (x) fn(x);
+      }, `prop:${sel.id}`);
+    return (
+      <div className="panel-section">
+        <div className="panel-title">Mur sélectionné</div>
+        <Field label="Style">
+          <select value={w.style} onChange={(e) => up((x) => void (x.style = e.target.value as WallStyle))}>
+            <option value="stone">Pierre</option>
+            <option value="wood">Bois</option>
+            <option value="cave">Grotte</option>
+          </select>
+        </Field>
+        <Field label="Épaisseur">
+          <input type="number" min={0.05} max={1} step={0.05} value={w.thickness} onChange={(e) => up((x) => void (x.thickness = Math.max(0.05, Number(e.target.value) || 0.25)))} />
+        </Field>
+        <Field label="Bloque la vue">
+          <input type="checkbox" checked={w.blocksSight} onChange={(e) => up((x) => void (x.blocksSight = e.target.checked))} />
+        </Field>
+        <Field label="Bloque le passage">
+          <input type="checkbox" checked={w.blocksMovement} onChange={(e) => up((x) => void (x.blocksMovement = e.target.checked))} />
+        </Field>
+        <p className="hint">{w.points.length} points · {level.openings.filter((o) => o.wallId === w.id).length} ouverture(s)</p>
+        {remove}
+      </div>
+    );
+  }
+
+  if (sel.kind === 'object') {
+    const o = level.objects.find((x) => x.id === sel.id);
+    if (!o) return null;
+    const asset = getAsset(o.assetId);
+    const up = (fn: (x: Draft<Level>['objects'][number]) => void) =>
+      edit((lv) => {
+        const x = lv.objects.find((y) => y.id === sel.id);
+        if (x) fn(x);
+      }, `prop:${sel.id}`);
+    const objectLayers = level.layers.filter((l) => l.kind === 'objects' || l.kind === 'floor');
+    return (
+      <div className="panel-section">
+        <div className="panel-title">{asset?.name ?? 'Objet'}</div>
+        <Field label="Rotation">
+          <input type="number" step={15} value={Math.round(o.rotation)} onChange={(e) => up((x) => void (x.rotation = ((Number(e.target.value) % 360) + 360) % 360))} />
+        </Field>
+        <Field label="Échelle">
+          <input type="number" min={0.1} max={10} step={0.1} value={o.scale} onChange={(e) => up((x) => void (x.scale = Math.max(0.1, Number(e.target.value) || 1)))} />
+        </Field>
+        <Field label="Miroir">
+          <input type="checkbox" checked={o.mirror} onChange={(e) => up((x) => void (x.mirror = e.target.checked))} />
+        </Field>
+        <Field label="Bloque la vue">
+          <input type="checkbox" checked={o.blocksSight} onChange={(e) => up((x) => void (x.blocksSight = e.target.checked))} />
+        </Field>
+        <Field label="Calque">
+          <select value={o.layerId} onChange={(e) => up((x) => void (x.layerId = e.target.value))}>
+            {objectLayers.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          <button className="secondary" onClick={() => rotateSelection(90)} aria-label="Tourner de 90°">
+            <Icon name="rotate" size={14} /> 90°
+          </button>
+          <button
+            className="secondary"
+            onClick={() =>
+              edit((lv) => {
+                const i = lv.objects.findIndex((x) => x.id === sel.id);
+                if (i >= 0) lv.objects.push(lv.objects.splice(i, 1)[0]);
+              })
+            }
+          >
+            Premier plan
+          </button>
+          <button
+            className="secondary"
+            onClick={() =>
+              edit((lv) => {
+                const i = lv.objects.findIndex((x) => x.id === sel.id);
+                if (i >= 0) lv.objects.unshift(lv.objects.splice(i, 1)[0]);
+              })
+            }
+          >
+            Arrière-plan
+          </button>
+        </div>
+        {remove}
+      </div>
+    );
+  }
+
+  if (sel.kind === 'light') {
+    const l = level.lights.find((x) => x.id === sel.id);
+    if (!l) return null;
+    const up = (fn: (x: Draft<Level>['lights'][number]) => void) =>
+      edit((lv) => {
+        const x = lv.lights.find((y) => y.id === sel.id);
+        if (x) fn(x);
+      }, `prop:${sel.id}`);
+    return (
+      <div className="panel-section">
+        <div className="panel-title">Lumière</div>
+        <Field label="Rayon vif (cases)">
+          <input type="number" min={0} max={60} step={0.5} value={l.brightRadius} onChange={(e) => up((x) => void (x.brightRadius = Math.max(0, Number(e.target.value) || 0)))} />
+        </Field>
+        <Field label="Rayon faible (cases)">
+          <input type="number" min={0} max={60} step={0.5} value={l.dimRadius} onChange={(e) => up((x) => void (x.dimRadius = Math.max(0, Number(e.target.value) || 0)))} />
+        </Field>
+        <Field label="Couleur">
+          <input type="color" value={l.color} onChange={(e) => up((x) => void (x.color = e.target.value))} />
+        </Field>
+        <Field label="Intensité">
+          <input type="range" min={0} max={1} step={0.05} value={l.intensity} onChange={(e) => up((x) => void (x.intensity = Number(e.target.value)))} />
+        </Field>
+        {remove}
+      </div>
+    );
+  }
+
+  const n = level.notes.find((x) => x.id === sel.id);
+  if (!n) return null;
+  const up = (fn: (x: Draft<Level>['notes'][number]) => void) =>
+    edit((lv) => {
+      const x = lv.notes.find((y) => y.id === sel.id);
+      if (x) fn(x);
+    }, `prop:${sel.id}`);
+  return (
+    <div className="panel-section">
+      <div className="panel-title">Note MJ</div>
+      <textarea className="input" aria-label="Texte de la note" value={n.text} onChange={(e) => up((x) => void (x.text = e.target.value))} />
+      <Field label="Visible des joueurs">
+        <input type="checkbox" checked={n.playerVisible} onChange={(e) => up((x) => void (x.playerVisible = e.target.checked))} />
+      </Field>
+      {remove}
+    </div>
+  );
+}
+
+function Readiness() {
+  const level = useEditor(currentLevel);
+  const segs = level.walls.reduce((s, w) => s + Math.max(0, w.points.length - 1) + (w.closed ? 1 : 0), 0);
+  const doors = level.openings.filter((o) => o.kind !== 'window').length;
+  const windows = level.openings.filter((o) => o.kind === 'window').length;
+  return (
+    <div className="panel-section">
+      <div className="readiness">
+        <span style={{ color: 'var(--ok)' }}>
+          <Icon name="check" />
+        </span>
+        <div className="hint" style={{ color: '#c4c8cf' }}>
+          <b style={{ color: 'var(--text)' }}>Données prêtes pour les exports VTT</b>
+          {segs} segment(s) de mur, {doors} porte(s), {windows} fenêtre(s), {level.lights.length} lumière(s). Les exports Foundry et Roll20 arrivent à l'étape 4.
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function RightPanel() {
+  return (
+    <aside className="sidepanel right" aria-label="Calques et propriétés">
+      <Layers />
+      <div className="panel-section grow" style={{ padding: 0 }}>
+        <Properties />
+      </div>
+      <Readiness />
+    </aside>
+  );
+}

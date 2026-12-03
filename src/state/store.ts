@@ -1,0 +1,184 @@
+import { create } from 'zustand';
+import { produce, type Draft } from 'immer';
+import { createDoc } from '../model/doc';
+import type { AssetDef, Level, MapDoc, OpeningKind, WallStyle } from '../model/types';
+
+export type ToolId = 'select' | 'wall' | 'door' | 'terrain' | 'object' | 'light' | 'note' | 'pan';
+
+export type SelectionKind = 'object' | 'wall' | 'opening' | 'light' | 'note';
+export interface SelectionRef {
+  kind: SelectionKind;
+  id: string;
+}
+
+export interface BrushSettings {
+  textureId: string;
+  /** rayon en cases */
+  radius: number;
+  strength: number;
+  softness: number;
+  erase: boolean;
+}
+
+export interface EditorState {
+  doc: MapDoc;
+  levelIndex: number;
+  past: MapDoc[];
+  future: MapDoc[];
+  /** Document au début du geste en cours (glisser, coup de pinceau…) */
+  gestureBase: MapDoc | null;
+  /** Incrémenté à chaque modification : déclenche la sauvegarde auto */
+  revision: number;
+
+  tool: ToolId;
+  selection: SelectionRef[];
+  snap: boolean;
+  showGrid: boolean;
+  viewMode: 'gm' | 'player';
+  brush: BrushSettings;
+  wallStyle: WallStyle;
+  wallThickness: number;
+  openingKind: OpeningKind;
+  openingWidth: number;
+  /** Asset choisi pour l'outil Objet */
+  placingAssetId: string | null;
+  /** Calque choisi dans le panneau (reçoit les objets s'il est de type sol/objets) */
+  activeLayerId: string | null;
+  userAssets: AssetDef[];
+  status: string;
+  lastSavedAt: number | null;
+
+  setTool(tool: ToolId): void;
+  /**
+   * Modifie le niveau courant. Hors geste, crée une entrée d'historique.
+   * `coalesce` : des modifications successives avec la même clé (curseur,
+   * saisie au clavier) ne forment qu'une seule entrée d'historique.
+   */
+  edit(recipe: (level: Draft<Level>, doc: Draft<MapDoc>) => void, coalesce?: string): void;
+  editDoc(recipe: (doc: Draft<MapDoc>) => void, coalesce?: string): void;
+  beginGesture(): void;
+  endGesture(): void;
+  /** Annule le geste en cours sans l'enregistrer */
+  cancelGesture(): void;
+  undo(): void;
+  redo(): void;
+  loadDoc(doc: MapDoc): void;
+  select(sel: SelectionRef[]): void;
+  set(partial: Partial<EditorState>): void;
+}
+
+const HISTORY_LIMIT = 1000;
+const COALESCE_MS = 1200;
+let lastEdit: { key: string; at: number } | null = null;
+
+function pushPast(past: MapDoc[], doc: MapDoc): MapDoc[] {
+  const next = past.length >= HISTORY_LIMIT ? past.slice(past.length - HISTORY_LIMIT + 1) : past.slice();
+  next.push(doc);
+  return next;
+}
+
+export const useEditor = create<EditorState>()((set, get) => ({
+  doc: createDoc(),
+  levelIndex: 0,
+  past: [],
+  future: [],
+  gestureBase: null,
+  revision: 0,
+
+  tool: 'wall',
+  selection: [],
+  snap: true,
+  showGrid: true,
+  viewMode: 'gm',
+  brush: { textureId: 'dirt', radius: 1.5, strength: 0.5, softness: 0.7, erase: false },
+  wallStyle: 'stone',
+  wallThickness: 0.25,
+  openingKind: 'door',
+  openingWidth: 1,
+  placingAssetId: null,
+  activeLayerId: null,
+  userAssets: [],
+  status: '',
+  lastSavedAt: null,
+
+  setTool: (tool) => set({ tool, selection: tool === 'select' ? get().selection : [] }),
+
+  edit(recipe, coalesce) {
+    const { levelIndex } = get();
+    get().editDoc((doc) => recipe(doc.levels[levelIndex], doc), coalesce);
+  },
+
+  editDoc(recipe, coalesce) {
+    const s = get();
+    const next = produce(s.doc, (d) => {
+      recipe(d);
+    });
+    if (next === s.doc) return;
+    const stamped = { ...next, updatedAt: Date.now() };
+    const now = Date.now();
+    const merge = !!coalesce && lastEdit?.key === coalesce && now - lastEdit.at < COALESCE_MS && s.past.length > 0;
+    lastEdit = coalesce ? { key: coalesce, at: now } : null;
+    if (s.gestureBase || merge) {
+      set({ doc: stamped, revision: s.revision + 1, future: merge ? [] : s.future });
+    } else {
+      set({ doc: stamped, past: pushPast(s.past, s.doc), future: [], revision: s.revision + 1 });
+    }
+  },
+
+  beginGesture() {
+    if (!get().gestureBase) set({ gestureBase: get().doc });
+  },
+
+  endGesture() {
+    const s = get();
+    if (!s.gestureBase) return;
+    if (s.gestureBase !== s.doc) {
+      set({ past: pushPast(s.past, s.gestureBase), future: [], gestureBase: null });
+    } else {
+      set({ gestureBase: null });
+    }
+  },
+
+  cancelGesture() {
+    const s = get();
+    if (!s.gestureBase) return;
+    set({ doc: s.gestureBase, gestureBase: null, revision: s.revision + 1 });
+  },
+
+  undo() {
+    const s = get();
+    if (s.gestureBase || !s.past.length) return;
+    const prev = s.past[s.past.length - 1];
+    set({
+      doc: prev,
+      past: s.past.slice(0, -1),
+      future: [s.doc, ...s.future],
+      selection: [],
+      revision: s.revision + 1,
+      levelIndex: Math.min(s.levelIndex, prev.levels.length - 1),
+    });
+  },
+
+  redo() {
+    const s = get();
+    if (s.gestureBase || !s.future.length) return;
+    const [next, ...rest] = s.future;
+    set({
+      doc: next,
+      past: pushPast(s.past, s.doc),
+      future: rest,
+      selection: [],
+      revision: s.revision + 1,
+      levelIndex: Math.min(s.levelIndex, next.levels.length - 1),
+    });
+  },
+
+  loadDoc(doc) {
+    set({ doc, levelIndex: 0, past: [], future: [], gestureBase: null, selection: [], revision: get().revision + 1 });
+  },
+
+  select: (selection) => set({ selection }),
+  set: (partial) => set(partial),
+}));
+
+export const currentLevel = (s: Pick<EditorState, 'doc' | 'levelIndex'>): Level => s.doc.levels[s.levelIndex];

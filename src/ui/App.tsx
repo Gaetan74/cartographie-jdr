@@ -1,0 +1,272 @@
+import { useEffect, useRef, useState } from 'react';
+import { saveCarteFile } from '../io/actions';
+import { loadLastMap, loadUserAssets, saveMap } from '../io/db';
+import { isTyping } from '../render/editorView';
+import { useEditor, type ToolId } from '../state/store';
+import { deleteSelection, duplicateSelection } from '../tools/tools';
+import { ExportDialog, HelpDialog, NewMapDialog, OpenDialog } from './Dialogs';
+import { Icon } from './icons';
+import { LeftPanel } from './LeftPanel';
+import { editorRef, MapView } from './MapView';
+import { RightPanel } from './RightPanel';
+
+type DialogId = 'new' | 'open' | 'export' | 'help' | null;
+
+const TOOLS: { id: ToolId; label: string; key: string; icon: string }[] = [
+  { id: 'select', label: 'Sélection', key: 'V', icon: 'select' },
+  { id: 'wall', label: 'Murs', key: 'W', icon: 'wall' },
+  { id: 'door', label: 'Portes et fenêtres', key: 'D', icon: 'door' },
+  { id: 'terrain', label: 'Pinceau de terrain', key: 'B', icon: 'terrain' },
+  { id: 'object', label: 'Objets', key: 'O', icon: 'object' },
+  { id: 'light', label: 'Lumières', key: 'L', icon: 'light' },
+  { id: 'note', label: 'Notes MJ', key: 'N', icon: 'note' },
+  { id: 'pan', label: 'Déplacer la vue', key: 'H', icon: 'pan' },
+];
+
+function useAutosave() {
+  const revision = useEditor((s) => s.revision);
+  const loaded = useRef(false);
+  useEffect(() => {
+    if (!loaded.current) {
+      loaded.current = true;
+      return;
+    }
+    const t = setTimeout(async () => {
+      const s = useEditor.getState();
+      if (s.gestureBase) return; // on attend la fin du geste
+      try {
+        await saveMap(s.doc);
+        s.set({ lastSavedAt: Date.now() });
+      } catch (e) {
+        s.set({ status: `Sauvegarde automatique impossible : ${(e as Error).message}` });
+      }
+    }, 800);
+    return () => clearTimeout(t);
+  }, [revision]);
+}
+
+function SavedLabel() {
+  const at = useEditor((s) => s.lastSavedAt);
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const i = setInterval(() => tick((n) => n + 1), 5000);
+    return () => clearInterval(i);
+  }, []);
+  if (!at) return <span className="saved">· enregistrement automatique</span>;
+  const s = Math.round((Date.now() - at) / 1000);
+  return <span className="saved">· enregistré {s < 5 ? 'à l\'instant' : s < 60 ? `il y a ${s} s` : `il y a ${Math.round(s / 60)} min`}</span>;
+}
+
+function Menu({ label, items }: { label: string; items: ({ label: string; kbd?: string; run: () => void; disabled?: boolean } | 'sep')[] }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
+    window.addEventListener('mousedown', close);
+    return () => window.removeEventListener('mousedown', close);
+  }, [open]);
+  return (
+    <div className="menu" ref={ref}>
+      <button aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+        {label}
+      </button>
+      {open && (
+        <div className="menu-list" role="menu">
+          {items.map((it, i) =>
+            it === 'sep' ? (
+              <div key={i} className="menu-sep" />
+            ) : (
+              <button
+                key={it.label}
+                role="menuitem"
+                disabled={it.disabled}
+                onClick={() => {
+                  setOpen(false);
+                  it.run();
+                }}
+              >
+                <span>{it.label}</span>
+                {it.kbd && <kbd>{it.kbd}</kbd>}
+              </button>
+            ),
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function App() {
+  const [dialog, setDialog] = useState<DialogId>(null);
+  const [ready, setReady] = useState(false);
+  const tool = useEditor((s) => s.tool);
+  const name = useEditor((s) => s.doc.name);
+  const viewMode = useEditor((s) => s.viewMode);
+  const canUndo = useEditor((s) => s.past.length > 0);
+  const canRedo = useEditor((s) => s.future.length > 0);
+  const hasSelection = useEditor((s) => s.selection.length > 0);
+  const { set, undo, redo } = useEditor.getState();
+  useAutosave();
+
+  // reprise de la dernière carte et des images importées
+  useEffect(() => {
+    (async () => {
+      try {
+        const [doc, assets] = await Promise.all([loadLastMap(), loadUserAssets()]);
+        set({ userAssets: assets });
+        if (doc) useEditor.getState().loadDoc(doc);
+        else await saveMap(useEditor.getState().doc);
+      } catch (e) {
+        set({ status: `Stockage du navigateur indisponible : ${(e as Error).message}` });
+      }
+      setReady(true);
+    })();
+  }, [set]);
+
+  // raccourcis clavier
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (dialog) return;
+      const ctrl = e.ctrlKey || e.metaKey;
+      const k = e.key.toLowerCase();
+      // Enregistrer et exporter marchent même pendant une saisie
+      if (ctrl && k === 's') {
+        e.preventDefault();
+        saveCarteFile();
+        return;
+      }
+      if (ctrl && k === 'e') {
+        e.preventDefault();
+        setDialog('export');
+        return;
+      }
+      if (isTyping(e)) return;
+      if (ctrl && k === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) redo();
+        else undo();
+        return;
+      }
+      if (ctrl && k === 'y') {
+        e.preventDefault();
+        redo();
+        return;
+      }
+      if (editorRef.current?.handleKey(e)) {
+        e.preventDefault();
+        return;
+      }
+      if (ctrl || e.altKey) return;
+      if (k === 'delete' || k === 'backspace') {
+        deleteSelection();
+        return;
+      }
+      if (k === 'g') {
+        set({ showGrid: !useEditor.getState().showGrid });
+        return;
+      }
+      if (k === '?') {
+        setDialog('help');
+        return;
+      }
+      const t = TOOLS.find((x) => x.key.toLowerCase() === k);
+      if (t && !e.shiftKey) set({ tool: t.id });
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [dialog, set, undo, redo]);
+
+  return (
+    <div className="app" aria-busy={!ready}>
+      <header className="topbar">
+        <div className="brand">
+          <span className="brand-mark">
+            <Icon name="map" size={16} />
+          </span>
+          Cartographe
+        </div>
+        <nav style={{ display: 'flex', gap: 2 }} aria-label="Menu principal">
+          <Menu
+            label="Fichier"
+            items={[
+              { label: 'Nouvelle carte…', run: () => setDialog('new') },
+              { label: 'Ouvrir…', run: () => setDialog('open') },
+              'sep',
+              { label: 'Enregistrer le fichier .carte', kbd: 'Ctrl+S', run: () => saveCarteFile() },
+              { label: 'Exporter l\'image…', kbd: 'Ctrl+E', run: () => setDialog('export') },
+            ]}
+          />
+          <Menu
+            label="Édition"
+            items={[
+              { label: 'Annuler', kbd: 'Ctrl+Z', run: undo, disabled: !canUndo },
+              { label: 'Rétablir', kbd: 'Ctrl+Maj+Z', run: redo, disabled: !canRedo },
+              'sep',
+              { label: 'Dupliquer', kbd: 'Ctrl+D', run: duplicateSelection, disabled: !hasSelection },
+              { label: 'Supprimer', kbd: 'Suppr', run: deleteSelection, disabled: !hasSelection },
+            ]}
+          />
+          <Menu
+            label="Vue"
+            items={[
+              { label: 'Cadrer la carte', run: () => editorRef.current?.fit() },
+              { label: 'Afficher / masquer la grille', kbd: 'G', run: () => set({ showGrid: !useEditor.getState().showGrid }) },
+              { label: 'Magnétisme', run: () => set({ snap: !useEditor.getState().snap }) },
+            ]}
+          />
+          <Menu label="Aide" items={[{ label: 'Raccourcis clavier', kbd: '?', run: () => setDialog('help') }]} />
+        </nav>
+        <div className="doc-title">
+          <input
+            aria-label="Nom de la carte"
+            value={name}
+            onChange={(e) =>
+              useEditor.getState().editDoc((d) => {
+                d.name = e.target.value;
+              }, 'doc-name')
+            }
+          />
+          <SavedLabel />
+        </div>
+        <div className="spacer" />
+        <button className="icon-btn" aria-label="Annuler (Ctrl+Z)" title="Annuler (Ctrl+Z)" disabled={!canUndo} onClick={undo}>
+          <Icon name="undo" />
+        </button>
+        <button className="icon-btn" aria-label="Rétablir (Ctrl+Maj+Z)" title="Rétablir (Ctrl+Maj+Z)" disabled={!canRedo} onClick={redo}>
+          <Icon name="redo" />
+        </button>
+        <div className="segmented" role="group" aria-label="Mode d'affichage">
+          <button aria-pressed={viewMode === 'gm'} onClick={() => set({ viewMode: 'gm' })}>
+            Vue MJ
+          </button>
+          <button aria-pressed={viewMode === 'player'} onClick={() => set({ viewMode: 'player', selection: [] })}>
+            Vue joueur
+          </button>
+        </div>
+        <button className="primary" onClick={() => setDialog('export')}>
+          Exporter
+        </button>
+      </header>
+      <div className="workspace">
+        <div className="toolrail" role="toolbar" aria-label="Outils" aria-orientation="vertical">
+          {TOOLS.map((t, i) => (
+            <span key={t.id} style={{ display: 'contents' }}>
+              {i === TOOLS.length - 1 && <div className="sep" />}
+              <button aria-label={`${t.label} (${t.key})`} title={`${t.label} (${t.key})`} aria-pressed={tool === t.id} onClick={() => set({ tool: t.id })}>
+                <Icon name={t.icon} size={20} />
+              </button>
+            </span>
+          ))}
+        </div>
+        <LeftPanel />
+        <MapView />
+        <RightPanel />
+      </div>
+      {dialog === 'new' && <NewMapDialog onClose={() => setDialog(null)} />}
+      {dialog === 'open' && <OpenDialog onClose={() => setDialog(null)} />}
+      {dialog === 'export' && <ExportDialog onClose={() => setDialog(null)} />}
+      {dialog === 'help' && <HelpDialog onClose={() => setDialog(null)} />}
+    </div>
+  );
+}

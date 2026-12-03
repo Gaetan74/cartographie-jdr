@@ -1,0 +1,79 @@
+import { dist, distanceToWall, openingGeometry } from '../model/geometry';
+import type { AssetDef, Layer, Level, PlacedObject, Vec2 } from '../model/types';
+import type { SelectionRef } from '../state/store';
+
+/** Le point est-il dans l'empreinte (tournée) de l'objet ? */
+export function pointInObject(o: PlacedObject, asset: AssetDef | undefined, p: Vec2): boolean {
+  const w = (asset?.footprint.w ?? 1) * o.scale;
+  const h = (asset?.footprint.h ?? 1) * o.scale;
+  const a = (-o.rotation * Math.PI) / 180;
+  const dx = p.x - o.position.x;
+  const dy = p.y - o.position.y;
+  const lx = dx * Math.cos(a) - dy * Math.sin(a);
+  const ly = dx * Math.sin(a) + dy * Math.cos(a);
+  return Math.abs(lx) <= w / 2 && Math.abs(ly) <= h / 2;
+}
+
+const usable = (layers: Layer[], id: string, mode: 'gm' | 'player') => {
+  const l = layers.find((x) => x.id === id);
+  return !!l && l.visible && !l.locked && (mode === 'gm' || l.playerVisible);
+};
+
+/**
+ * Élément sous le curseur, du plus haut au plus bas.
+ * Les calques cachés ou verrouillés sont ignorés.
+ */
+export function hitTest(
+  level: Level,
+  p: Vec2,
+  getAsset: (id: string) => AssetDef | undefined,
+  mode: 'gm' | 'player',
+  tolerance = 0.3,
+): SelectionRef | null {
+  const ok = (layerId: string) => usable(level.layers, layerId, mode);
+  for (let i = level.notes.length - 1; i >= 0; i--) {
+    const n = level.notes[i];
+    if (ok(n.layerId) && dist(n.position, p) <= Math.max(0.25, tolerance)) return { kind: 'note', id: n.id };
+  }
+  for (let i = level.lights.length - 1; i >= 0; i--) {
+    const l = level.lights[i];
+    if (ok(l.layerId) && dist(l.position, p) <= Math.max(0.3, tolerance)) return { kind: 'light', id: l.id };
+  }
+  for (const o of level.openings) {
+    const wall = level.walls.find((w) => w.id === o.wallId);
+    if (!wall || !ok(wall.layerId)) continue;
+    if (mode === 'player' && o.kind === 'secret') continue;
+    const g = openingGeometry(wall, o);
+    if (g && dist(g.center, p) <= Math.max(o.width / 2, tolerance)) return { kind: 'opening', id: o.id };
+  }
+  // objets : calques du haut d'abord, puis ordre d'empilement
+  const layerOrder = level.layers.map((l) => l.id);
+  const objects = level.objects
+    .map((o, i) => ({ o, i, li: layerOrder.indexOf(o.layerId) }))
+    .sort((a, b) => b.li - a.li || b.i - a.i);
+  const wallHit = level.walls.find((w) => ok(w.layerId) && distanceToWall(w, p) <= Math.max(w.thickness / 2 + 0.05, tolerance * 0.6));
+  const wallLayerIdx = wallHit ? layerOrder.indexOf(wallHit.layerId) : -1;
+  for (const { o, li } of objects) {
+    if (!ok(o.layerId)) continue;
+    if (wallHit && wallLayerIdx > li) break;
+    if (pointInObject(o, getAsset(o.assetId), p)) return { kind: 'object', id: o.id };
+  }
+  if (wallHit) return { kind: 'wall', id: wallHit.id };
+  return null;
+}
+
+/** Éléments entièrement dans un rectangle (sélection au lasso) */
+export function itemsInRect(level: Level, a: Vec2, b: Vec2, mode: 'gm' | 'player'): SelectionRef[] {
+  const x0 = Math.min(a.x, b.x);
+  const x1 = Math.max(a.x, b.x);
+  const y0 = Math.min(a.y, b.y);
+  const y1 = Math.max(a.y, b.y);
+  const inside = (p: Vec2) => p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1;
+  const ok = (layerId: string) => usable(level.layers, layerId, mode);
+  const out: SelectionRef[] = [];
+  for (const o of level.objects) if (ok(o.layerId) && inside(o.position)) out.push({ kind: 'object', id: o.id });
+  for (const w of level.walls) if (ok(w.layerId) && w.points.every(inside)) out.push({ kind: 'wall', id: w.id });
+  for (const l of level.lights) if (ok(l.layerId) && inside(l.position)) out.push({ kind: 'light', id: l.id });
+  for (const n of level.notes) if (ok(n.layerId) && inside(n.position)) out.push({ kind: 'note', id: n.id });
+  return out;
+}

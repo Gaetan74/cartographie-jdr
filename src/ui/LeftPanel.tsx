@@ -1,0 +1,273 @@
+import { useMemo, useRef, useState } from 'react';
+import { BUILTIN_ASSETS, CATEGORY_LABELS, TERRAIN_TEXTURES } from '../assets/builtin';
+import { deleteUserAsset } from '../io/db';
+import { importImages } from '../io/actions';
+import type { AssetCategory } from '../model/types';
+import { terrainTile } from '../render/terrainTextures';
+import { forgetAssetTexture } from '../render/assetTextures';
+import { useEditor } from '../state/store';
+import { Icon } from './icons';
+
+function Slider(props: { label: string; value: number; min: number; max: number; step: number; format?: (v: number) => string; onChange: (v: number) => void }) {
+  return (
+    <label className="field">
+      <span>{props.label}</span>
+      <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <input type="range" min={props.min} max={props.max} step={props.step} value={props.value} onChange={(e) => props.onChange(Number(e.target.value))} />
+        <span className="kbd" style={{ width: 38, textAlign: 'right' }}>
+          {props.format ? props.format(props.value) : props.value}
+        </span>
+      </span>
+    </label>
+  );
+}
+
+const tileUrls = new Map<string, string>();
+function tileUrl(id: string) {
+  let u = tileUrls.get(id);
+  if (!u) {
+    u = terrainTile(id).toDataURL('image/png');
+    tileUrls.set(id, u);
+  }
+  return u;
+}
+
+function TerrainOptions() {
+  const brush = useEditor((s) => s.brush);
+  const base = useEditor((s) => s.doc.levels[s.levelIndex].terrain.baseTextureId);
+  const setBrush = (b: Partial<typeof brush>) => useEditor.getState().set({ brush: { ...brush, ...b } });
+  return (
+    <div className="panel-section">
+      <div className="panel-title">Pinceau de terrain</div>
+      <div className="swatches" role="group" aria-label="Texture">
+        {TERRAIN_TEXTURES.map((t) => (
+          <button
+            key={t.id}
+            className="swatch"
+            aria-pressed={!brush.erase && brush.textureId === t.id}
+            style={{ backgroundImage: `url(${tileUrl(t.id)})` }}
+            onClick={() => setBrush({ textureId: t.id, erase: false })}
+            title={t.name}
+          >
+            <span>{t.name}</span>
+          </button>
+        ))}
+      </div>
+      <label className="field">
+        <span>Gomme</span>
+        <input type="checkbox" checked={brush.erase} onChange={(e) => setBrush({ erase: e.target.checked })} />
+      </label>
+      <Slider label="Taille" min={0.25} max={6} step={0.25} value={brush.radius} format={(v) => `${v}`} onChange={(radius) => setBrush({ radius })} />
+      <Slider label="Force" min={0.05} max={1} step={0.05} value={brush.strength} format={(v) => `${Math.round(v * 100)} %`} onChange={(strength) => setBrush({ strength })} />
+      <Slider label="Douceur" min={0} max={1} step={0.05} value={brush.softness} format={(v) => `${Math.round(v * 100)} %`} onChange={(softness) => setBrush({ softness })} />
+      <label className="field">
+        <span>Fond de carte</span>
+        <select
+          value={base}
+          onChange={(e) =>
+            useEditor.getState().edit((lv) => {
+              lv.terrain.baseTextureId = e.target.value;
+            })
+          }
+        >
+          {TERRAIN_TEXTURES.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.name}
+            </option>
+          ))}
+        </select>
+      </label>
+    </div>
+  );
+}
+
+function WallOptions() {
+  const style = useEditor((s) => s.wallStyle);
+  const thickness = useEditor((s) => s.wallThickness);
+  const set = useEditor.getState().set;
+  return (
+    <div className="panel-section">
+      <div className="panel-title">Murs</div>
+      <div className="segmented" role="group" aria-label="Style de mur">
+        {(
+          [
+            ['stone', 'Pierre'],
+            ['wood', 'Bois'],
+            ['cave', 'Grotte'],
+          ] as const
+        ).map(([id, label]) => (
+          <button key={id} aria-pressed={style === id} onClick={() => set({ wallStyle: id })} style={{ flex: 1 }}>
+            {label}
+          </button>
+        ))}
+      </div>
+      <Slider label="Épaisseur" min={0.1} max={0.6} step={0.05} value={thickness} format={(v) => `${v.toFixed(2)}`} onChange={(wallThickness) => set({ wallThickness })} />
+      <p className="hint">Glisse d'un coin à l'autre pour une pièce fermée. Les murs qui se touchent se raccordent tout seuls.</p>
+    </div>
+  );
+}
+
+function DoorOptions() {
+  const kind = useEditor((s) => s.openingKind);
+  const width = useEditor((s) => s.openingWidth);
+  const set = useEditor.getState().set;
+  return (
+    <div className="panel-section">
+      <div className="panel-title">Ouverture à poser</div>
+      <div className="segmented" role="group" aria-label="Type d'ouverture">
+        {(
+          [
+            ['door', 'Porte'],
+            ['secret', 'Secrète'],
+            ['window', 'Fenêtre'],
+          ] as const
+        ).map(([id, label]) => (
+          <button key={id} aria-pressed={kind === id} onClick={() => set({ openingKind: id })} style={{ flex: 1 }}>
+            {label}
+          </button>
+        ))}
+      </div>
+      <label className="field">
+        <span>Largeur</span>
+        <select value={width} onChange={(e) => set({ openingWidth: Number(e.target.value) })}>
+          <option value={0.5}>½ case</option>
+          <option value={1}>1 case</option>
+          <option value={2}>2 cases</option>
+          <option value={3}>3 cases</option>
+        </select>
+      </label>
+      <p className="hint">La porte secrète reste un mur plein pour les joueurs ; seul le MJ la voit.</p>
+    </div>
+  );
+}
+
+const CATEGORIES: (AssetCategory | 'all')[] = ['all', 'mobilier', 'paysage', 'ponts', 'batiments', 'donjon', 'lumieres', 'perso'];
+
+function Library() {
+  const [query, setQuery] = useState('');
+  const [cat, setCat] = useState<AssetCategory | 'all'>('all');
+  const [over, setOver] = useState(false);
+  const userAssets = useEditor((s) => s.userAssets);
+  const placing = useEditor((s) => s.placingAssetId);
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  const list = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return [...BUILTIN_ASSETS, ...userAssets].filter(
+      (a) => (cat === 'all' || a.category === cat) && (!q || a.name.toLowerCase().includes(q) || a.tags.some((t) => t.includes(q))),
+    );
+  }, [query, cat, userAssets]);
+
+  const choose = (id: string) => useEditor.getState().set({ placingAssetId: id, tool: 'object' });
+
+  const onFiles = async (files: FileList | null) => {
+    if (!files?.length) return;
+    const added = await importImages(files);
+    if (added.length) {
+      setCat('perso');
+      choose(added[0].id);
+    }
+  };
+
+  return (
+    <div className="panel-section grow" aria-label="Bibliothèque">
+      <div className="panel-title">Bibliothèque</div>
+      <label>
+        <span className="sr-only" style={{ position: 'absolute', left: -9999 }}>
+          Rechercher un asset
+        </span>
+        <input className="search" type="search" placeholder="table, arbre, pont…" value={query} onChange={(e) => setQuery(e.target.value)} />
+      </label>
+      <div className="chips" role="group" aria-label="Catégories">
+        {CATEGORIES.map((c) => (
+          <button key={c} className="chip" aria-pressed={cat === c} onClick={() => setCat(c)}>
+            {c === 'all' ? 'Tout' : CATEGORY_LABELS[c]}
+          </button>
+        ))}
+      </div>
+      <div className="asset-grid">
+        {list.map((a) => (
+          <div
+            key={a.id}
+            className="asset"
+            role="button"
+            tabIndex={0}
+            aria-pressed={placing === a.id}
+            draggable
+            onDragStart={(e) => {
+              e.dataTransfer.setData('application/x-carte-asset', a.id);
+              e.dataTransfer.effectAllowed = 'copy';
+            }}
+            onClick={() => choose(a.id)}
+            onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && choose(a.id)}
+            title={`${a.name} · ${a.footprint.w} × ${a.footprint.h} cases`}
+            data-asset={a.id}
+          >
+            <img src={a.url} alt="" />
+            {a.name}
+            {!a.builtin && (
+              <button
+                className="del"
+                aria-label={`Retirer ${a.name} de mes assets`}
+                onClick={async (e) => {
+                  e.stopPropagation();
+                  await deleteUserAsset(a.id);
+                  forgetAssetTexture(a.id);
+                  useEditor.getState().set({ userAssets: useEditor.getState().userAssets.filter((x) => x.id !== a.id) });
+                }}
+              >
+                <Icon name="close" size={12} />
+              </button>
+            )}
+          </div>
+        ))}
+        {!list.length && <p className="hint" style={{ gridColumn: '1 / -1' }}>Aucun asset ne correspond.</p>}
+      </div>
+      <div
+        className={`dropzone${over ? ' over' : ''}`}
+        onDragOver={(e) => {
+          if (e.dataTransfer.types.includes('Files')) {
+            e.preventDefault();
+            setOver(true);
+          }
+        }}
+        onDragLeave={() => setOver(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setOver(false);
+          onFiles(e.dataTransfer.files);
+        }}
+      >
+        Dépose tes PNG / WebP ici
+        <br />
+        <button className="secondary" style={{ marginTop: 8 }} onClick={() => fileInput.current?.click()}>
+          Importer mes images
+        </button>
+        <input
+          ref={fileInput}
+          type="file"
+          accept="image/png,image/webp,image/jpeg,image/svg+xml"
+          multiple
+          hidden
+          data-testid="import-images"
+          onChange={(e) => {
+            onFiles(e.target.files);
+            e.target.value = '';
+          }}
+        />
+      </div>
+    </div>
+  );
+}
+
+export function LeftPanel() {
+  const tool = useEditor((s) => s.tool);
+  return (
+    <aside className="sidepanel" aria-label="Options et bibliothèque">
+      {tool === 'terrain' && <TerrainOptions />}
+      {tool === 'wall' && <WallOptions />}
+      {tool === 'door' && <DoorOptions />}
+      <Library />
+    </aside>
+  );
+}
