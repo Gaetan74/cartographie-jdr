@@ -156,7 +156,9 @@ test('sauvegarde automatique : la carte revient après rechargement', async ({ p
   await open(page);
   await page.keyboard.press('w');
   await drag(page, [2, 2], [6, 6]);
-  await page.waitForTimeout(1500);
+  // on attend la vraie fin de la sauvegarde (la CI est lente), pas un délai fixe
+  const t0 = await page.evaluate(() => Date.now());
+  await page.waitForFunction((t) => (window.__carto.store.getState().lastSavedAt ?? 0) >= t, t0);
   await page.reload();
   await page.waitForFunction(() => window.__carto?.store.getState().doc.levels[0].walls.length === 1);
 });
