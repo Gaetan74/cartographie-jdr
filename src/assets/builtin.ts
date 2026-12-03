@@ -826,6 +826,321 @@ ${Array.from({ length: 18 }, (_, i) => `<path d="M${64 + ((i * 29) % 72)} ${76 +
       return out;
     })(),
   },
+  // ─── Nature (série 2) ───
+  {
+    id: 'arbuste-fleuri', name: 'Arbuste fleuri', category: 'paysage', tags: ['arbuste', 'fleurs', 'jardin', 'buisson'], w: 1, h: 1,
+    body: treeCanopy(50, 50, 34, 501, 'leafD') + (() => {
+      const r = rand(502);
+      let o = '';
+      for (let i = 0; i < 9; i++) {
+        const a = r() * Math.PI * 2;
+        const d = Math.sqrt(r()) * 24;
+        const x = 50 + Math.cos(a) * d;
+        const y = 50 + Math.sin(a) * d;
+        o += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.2" fill="${r() < 0.5 ? '#d9677c' : '#f0a3b2'}" stroke-width="1.4"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.4" fill="#f6d36b" stroke="none"/>`;
+      }
+      return o;
+    })(),
+  },
+  {
+    id: 'buisson-sec', name: 'Buisson sec', category: 'paysage', tags: ['buisson', 'sec', 'désert', 'ronces', 'automne'], w: 2, h: 1,
+    body: (() => {
+      const r = rand(511);
+      let o = `<ellipse cx="104" cy="56" rx="78" ry="32" fill="#141226" fill-opacity="0.3" stroke="none" filter="url(#sh)"/>`;
+      o += `<ellipse cx="100" cy="50" rx="74" ry="30" fill="#b99a66" stroke="none" fill-opacity="0.85"/>`;
+      for (let i = 0; i < 70; i++) {
+        const a = r() * Math.PI * 2;
+        const d = Math.sqrt(r());
+        const x = 100 + Math.cos(a) * d * 70;
+        const y = 50 + Math.sin(a) * d * 28;
+        const b = a + (r() - 0.5) * 1.2;
+        const l = 8 + r() * 12;
+        o += `<path d="M${x.toFixed(1)} ${y.toFixed(1)} l${(Math.cos(b) * l).toFixed(1)} ${(Math.sin(b) * l * 0.7).toFixed(1)}" stroke="${r() < 0.4 ? INK : '#7a5a32'}" stroke-width="1.5"/>`;
+      }
+      return o;
+    })(),
+  },
+  {
+    id: 'arbre-noueux', name: 'Arbre noueux', category: 'paysage', tags: ['arbre', 'vieux', 'tordu', 'forêt', 'marais'], w: 3, h: 3, blocksSight: true,
+    body: (() => {
+      let o = `<ellipse cx="172" cy="176" rx="96" ry="80" fill="#141226" fill-opacity="0.4" stroke="none" filter="url(#sh)"/>`;
+      // tronc tordu et grosses branches
+      const limbs = ['M150 160 C140 120 120 110 90 92', 'M150 160 C170 130 200 120 222 88', 'M150 160 C160 190 190 205 222 214', 'M150 160 C128 180 104 196 80 214'];
+      for (const d of limbs) o += `<path d="${d}" fill="none" stroke="${INK}" stroke-width="20"/><path d="${d}" fill="none" stroke="#a8875a" stroke-width="14"/><path d="${d}" fill="none" stroke="#d8bf8e" stroke-width="3" stroke-opacity="0.7"/>`;
+      o += `<circle cx="150" cy="160" r="30" fill="#9c7a4c" stroke-width="${SW}"/><path d="M134 150 q16 -10 30 4 M140 172 q12 6 24 -4" fill="none" stroke="#5e4426" stroke-width="2.5"/>`;
+      // coussins de feuillage au bout des branches
+      o += treeCanopy(88, 88, 38, 521) + treeCanopy(224, 86, 34, 522) + treeCanopy(226, 214, 30, 523, 'leafD') + treeCanopy(78, 214, 32, 524, 'leafD');
+      return o;
+    })(),
+  },
+  {
+    id: 'racines', name: 'Racines', category: 'paysage', tags: ['racines', 'forêt', 'souche', 'sol'], w: 2, h: 2,
+    body: (() => {
+      const r = rand(531);
+      let o = '';
+      const root = (x: number, y: number, a: number, len: number, w: number, depth: number): string => {
+        const x2 = x + Math.cos(a) * len;
+        const y2 = y + Math.sin(a) * len;
+        const mx = (x + x2) / 2 + (r() - 0.5) * len * 0.5;
+        const my = (y + y2) / 2 + (r() - 0.5) * len * 0.5;
+        const d = `M${x.toFixed(1)} ${y.toFixed(1)} Q${mx.toFixed(1)} ${my.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+        let s = `<path d="${d}" fill="none" stroke="${INK}" stroke-width="${(w + 3).toFixed(1)}"/><path d="${d}" fill="none" stroke="#a3845a" stroke-width="${w.toFixed(1)}"/>`;
+        if (depth > 0) for (let i = 0; i < 2; i++) s += root(x2, y2, a + (r() - 0.5) * 1.4, len * 0.6, w * 0.6, depth - 1);
+        return s;
+      };
+      for (let i = 0; i < 7; i++) o += root(100, 100, (i / 7) * Math.PI * 2 + r() * 0.4, 36 + r() * 16, 10, 2);
+      o += `<circle cx="100" cy="100" r="22" fill="#8a6a40" stroke-width="${SW}"/><circle cx="100" cy="100" r="12" fill="#2e2418" stroke-width="2"/>`;
+      return o;
+    })(),
+  },
+  {
+    id: 'menhir', name: 'Menhir', category: 'paysage', tags: ['menhir', 'pierre dressée', 'rocher', 'rituel'], w: 1, h: 1, blocksSight: true,
+    body: `<ellipse cx="60" cy="62" rx="34" ry="26" fill="#141226" fill-opacity="0.45" stroke="none" filter="url(#sh)"/>
+<path d="M50 12 L74 40 L70 76 L44 86 L24 66 L28 32 Z" fill="#b4bcc8" stroke-width="${SW}"/>
+<path d="M50 12 L50 52 L28 32 M50 52 L74 40 M50 52 L44 86" fill="none" stroke-width="2.5"/>
+<path d="M50 12 L74 40 L50 52 Z" fill="#dfe4ea"/><path d="M50 52 L70 76 L44 86 Z" fill="#8790a0"/>
+<path d="M50 12 L74 40 L70 76 L44 86 L24 66 L28 32 Z" fill="none" stroke-width="${SW}"/>
+<path d="M32 46 q6 -4 10 2" fill="none" stroke="#8fae4f" stroke-width="4"/>`,
+  },
+  {
+    id: 'rocher-moussu', name: 'Rocher moussu', category: 'paysage', tags: ['rocher', 'mousse', 'forêt', 'pierre'], w: 2, h: 2, blocksSight: true,
+    body: `<ellipse cx="112" cy="114" rx="76" ry="66" fill="#141226" fill-opacity="0.45" stroke="none" filter="url(#sh)"/>
+<path d="M40 90 L62 40 L120 26 L166 58 L172 118 L134 166 L70 164 L34 130 Z" fill="#aab3bf" stroke-width="${SW}"/>
+<path d="M62 40 L96 80 L120 26 M96 80 L166 58 M96 80 L134 166 M96 80 L34 130" fill="none" stroke-width="2.5" stroke-opacity="0.8"/>
+<path d="M62 40 L120 26 L96 80 Z" fill="#dde2e8"/><path d="M96 80 L172 118 L134 166 Z" fill="#7f8898"/>
+<path d="M40 90 L62 40 L120 26 L166 58 L172 118 L134 166 L70 164 L34 130 Z" fill="none" stroke-width="${SW}"/>
+<path d="M58 48 C72 38 96 34 112 34 C104 52 88 60 70 70 C60 66 54 58 58 48 Z" fill="#8fae4f" fill-opacity="0.85" stroke="#4f6b30" stroke-width="2"/>
+<path d="M120 150 C136 146 150 136 160 124 C164 140 150 158 132 160 Z" fill="#7fa142" fill-opacity="0.85" stroke="#4f6b30" stroke-width="2"/>
+${Array.from({ length: 10 }, (_, i) => `<circle cx="${66 + ((i * 13) % 40)}" cy="${44 + ((i * 7) % 20)}" r="1.8" fill="#d4e39a" stroke="none"/>`).join('')}`,
+  },
+  {
+    id: 'fagot', name: 'Fagot', category: 'paysage', tags: ['fagot', 'bois', 'bûcheron', 'feu'], w: 1, h: 1,
+    body: (() => {
+      const r = rand(541);
+      let o = `<ellipse cx="54" cy="56" rx="38" ry="18" fill="#141226" fill-opacity="0.3" stroke="none" filter="url(#sh)"/>`;
+      for (let i = 0; i < 9; i++) {
+        const y = 38 + i * 3 + (r() - 0.5) * 2;
+        const a = (r() - 0.5) * 0.25;
+        const x0 = 12 + r() * 6;
+        const x1 = 88 - r() * 6;
+        o += `<path d="M${x0.toFixed(1)} ${y.toFixed(1)} L${x1.toFixed(1)} ${(y + (x1 - x0) * a).toFixed(1)}" stroke="${INK}" stroke-width="6"/><path d="M${x0.toFixed(1)} ${y.toFixed(1)} L${x1.toFixed(1)} ${(y + (x1 - x0) * a).toFixed(1)}" stroke="${r() < 0.5 ? '#a3845a' : '#8a6a40'}" stroke-width="3"/>`;
+      }
+      o += `<path d="M36 32 V70 M64 32 V70" stroke="#c9a868" stroke-width="4"/>`;
+      return o;
+    })(),
+  },
+  {
+    id: 'tas-bois', name: 'Tas de bois', category: 'paysage', tags: ['bûches', 'bois', 'réserve', 'ferme', 'hiver'], w: 2, h: 1,
+    body: `<rect x="10" y="22" width="184" height="66" rx="8" fill="#141226" fill-opacity="0.3" stroke="none" filter="url(#sh)"/>
+${[0, 1, 2].map((row) => Array.from({ length: 8 - row }, (_, i) => { const cx = 22 + row * 11 + i * 22; const cy = 70 - row * 18; return `<circle cx="${cx}" cy="${cy}" r="11" fill="#d9b682" stroke-width="3"/><circle cx="${cx}" cy="${cy}" r="6" fill="none" stroke="#a9794a" stroke-width="1.4"/><circle cx="${cx}" cy="${cy}" r="2" fill="#a9794a" stroke="none"/>`; }).join('')).join('')}`,
+  },
+  {
+    id: 'barriere-cassee', name: 'Barrière cassée', category: 'batiments', tags: ['barrière', 'clôture', 'bois', 'ruine', 'ferme'], w: 3, h: 1,
+    body: `<path d="M8 48 L120 46 M170 52 L292 50" stroke="${INK}" stroke-width="11"/><path d="M8 48 L120 46 M170 52 L292 50" stroke="#b08a5a" stroke-width="7"/>
+<path d="M10 62 L96 60 M196 64 L290 62" stroke="${INK}" stroke-width="9"/><path d="M10 62 L96 60 M196 64 L290 62" stroke="#9a7650" stroke-width="5"/>
+<path d="M120 46 L138 70 M96 60 l12 22" stroke="${INK}" stroke-width="9"/><path d="M120 46 L138 70 M96 60 l12 22" stroke="#b08a5a" stroke-width="5"/>
+${[14, 98, 186, 284].map((x) => `<rect x="${x - 7}" y="${x === 98 ? 47 : 45}" width="14" height="22" rx="4" fill="url(#woodD)" stroke-width="3"/><circle cx="${x}" cy="${x === 98 ? 50 : 48}" r="3" fill="#6b4423" stroke="none"/>`).join('')}
+<path d="M150 74 l10 -4 l4 6 z" fill="#b08a5a" stroke-width="2"/>`,
+  },
+  // ─── Pierre (série 2) ───
+  {
+    id: 'muret', name: 'Muret de pierre', category: 'batiments', tags: ['muret', 'mur', 'pierre', 'champ', 'ruine'], w: 3, h: 1,
+    body: (() => {
+      const r = rand(551);
+      let o = `<rect x="6" y="40" width="292" height="34" rx="10" fill="#141226" fill-opacity="0.35" stroke="none" filter="url(#sh)"/>`;
+      let x = 8;
+      while (x < 288) {
+        const w = Math.min(290 - x, 22 + r() * 18);
+        const top = 30 + r() * 4;
+        o += `<rect x="${x.toFixed(1)}" y="${top.toFixed(1)}" width="${w.toFixed(1)}" height="${(20 - (top - 30)).toFixed(1)}" rx="6" fill="${r() < 0.5 ? '#b7b2aa' : '#c6c1b8'}" stroke-width="2.6"/>`;
+        x += w + 1;
+      }
+      x = 14;
+      while (x < 284) {
+        const w = Math.min(288 - x, 20 + r() * 18);
+        o += `<rect x="${x.toFixed(1)}" y="50" width="${w.toFixed(1)}" height="20" rx="6" fill="${r() < 0.5 ? '#a19b92' : '#b2ada4'}" stroke-width="2.6"/>`;
+        x += w + 1;
+      }
+      return o + shine('M12 33 H288', '#ffffff', 0.5);
+    })(),
+  },
+  {
+    id: 'dalle-fissuree', name: 'Dalle fissurée', category: 'donjon', tags: ['dalle', 'sol', 'fissure', 'ruine', 'piège'], w: 1, h: 1,
+    body: `<path d="M8 10 L92 8 L90 92 L10 90 Z" fill="url(#stone)" stroke-width="3.5"/>
+<path d="M30 10 L42 38 L34 56 L52 70 L48 90 M42 38 L70 30 L90 46 M52 70 L72 66" fill="none" stroke-width="2.6"/>
+<path d="M42 38 L70 30 L90 46 L90 8 L30 10 Z" fill="#d4cfc6" fill-opacity="0.7" stroke="none"/>
+<path d="M8 10 L92 8 L90 92 L10 90 Z" fill="none" stroke-width="3.5"/>`,
+  },
+  {
+    id: 'fontaine', name: 'Fontaine', category: 'batiments', tags: ['fontaine', 'bassin', 'place', 'eau', 'village'], w: 2, h: 2, blocksSight: false,
+    body: `<circle cx="104" cy="106" r="88" fill="#141226" fill-opacity="0.35" stroke="none" filter="url(#sh)"/>
+<circle cx="100" cy="100" r="88" fill="url(#stone)" stroke-width="${SW + 1}"/>
+${Array.from({ length: 16 }, (_, i) => { const a = (i / 16) * Math.PI * 2; return `<path d="M${(100 + Math.cos(a) * 72).toFixed(1)} ${(100 + Math.sin(a) * 72).toFixed(1)} L${(100 + Math.cos(a) * 88).toFixed(1)} ${(100 + Math.sin(a) * 88).toFixed(1)}" stroke-width="2"/>`; }).join('')}
+<circle cx="100" cy="100" r="72" fill="url(#water)" stroke-width="${SW}"/>
+<path d="M56 78 q10 -6 20 0 M120 130 q10 -6 20 0 M60 128 q8 -5 16 0" fill="none" stroke="#bfe0ea" stroke-width="2.5"/>
+<circle cx="100" cy="100" r="24" fill="url(#stone)" stroke-width="${SW}"/><circle cx="100" cy="100" r="13" fill="url(#water)" stroke-width="2.5"/>
+<circle cx="100" cy="100" r="34" fill="none" stroke="#e8f8fb" stroke-width="2" stroke-dasharray="4 6"/>
+${shine('M34 64 A72 72 0 0 1 70 30', '#ffffff', 0.7)}`,
+  },
+  {
+    id: 'tombeau', name: 'Tombeau', category: 'donjon', tags: ['tombeau', 'sarcophage', 'crypte', 'mort', 'tombe'], w: 1, h: 2, blocksSight: false,
+    body: `<rect x="14" y="14" width="80" height="180" rx="6" fill="#141226" fill-opacity="0.4" stroke="none" filter="url(#sh)"/>
+<rect x="10" y="10" width="80" height="180" rx="6" fill="url(#stoneD)" stroke-width="${SW}"/>
+<rect x="18" y="18" width="64" height="164" rx="4" fill="url(#stone)" stroke-width="2.5"/>
+<circle cx="50" cy="52" r="15" fill="#d9d4cb" stroke-width="2.5"/>
+<path d="M50 74 V150 M34 96 H66" stroke-width="4"/>
+<path d="M30 160 h40 M34 168 h32" stroke-width="2" stroke-opacity="0.7"/>
+${shine('M22 22 H78', '#ffffff', 0.6)}`,
+  },
+  {
+    id: 'banc-pierre', name: 'Banc de pierre', category: 'batiments', tags: ['banc', 'pierre', 'jardin', 'temple', 'place'], w: 2, h: 1,
+    body: `<rect x="14" y="34" width="176" height="36" rx="6" fill="#141226" fill-opacity="0.35" stroke="none" filter="url(#sh)"/>
+<rect x="22" y="38" width="22" height="34" rx="3" fill="url(#stoneD)" stroke-width="3"/><rect x="156" y="38" width="22" height="34" rx="3" fill="url(#stoneD)" stroke-width="3"/>
+<rect x="10" y="28" width="180" height="34" rx="5" fill="url(#stone)" stroke-width="${SW}"/>
+<path d="M60 30 l6 12 l-4 10 M140 60 l4 -10" fill="none" stroke-width="2"/>${shine('M16 32 H184', '#ffffff', 0.7)}`,
+  },
+  {
+    id: 'trappe', name: 'Trappe', category: 'donjon', tags: ['trappe', 'cave', 'passage', 'secret'], w: 1, h: 1,
+    body: `<rect x="10" y="10" width="80" height="80" rx="3" fill="url(#wood)"/>${planks(10, 10, 80, 80, 4, true, 561)}
+<rect x="10" y="10" width="80" height="80" rx="3" fill="none" stroke-width="${SW}"/>
+<path d="M14 26 H86 M14 74 H86" stroke="#55524e" stroke-width="7"/><path d="M14 26 H86 M14 74 H86" stroke="#8a8680" stroke-width="3"/>
+<circle cx="74" cy="50" r="8" fill="none" stroke="#55524e" stroke-width="4"/>
+${[22, 78].flatMap((x) => [26, 74].map((y) => `<circle cx="${x}" cy="${y}" r="2" fill="#2b2620" stroke="none"/>`)).join('')}`,
+  },
+  {
+    id: 'marches-rondes', name: 'Marches arrondies', category: 'batiments', tags: ['marches', 'escalier', 'perron', 'temple', 'entrée'], w: 2, h: 1,
+    body: `${[0, 1, 2].map((i) => `<path d="M${10 + i * 14} 10 A${90 - i * 14} ${80 - i * 18} 0 0 0 ${190 - i * 14} 10 Z" fill="${['#a19b92', '#b7b2aa', '#cdc8bf'][i]}" stroke-width="${i === 0 ? SW : 3}"/>`).join('')}
+${shine('M44 14 A56 44 0 0 0 156 14', '#ffffff', 0.6)}`,
+  },
+  {
+    id: 'fissures', name: 'Fissures', category: 'donjon', tags: ['fissure', 'sol', 'mur', 'ruine', 'tremblement'], w: 2, h: 2,
+    body: (() => {
+      const r = rand(571);
+      let o = '';
+      const crack = (x: number, y: number, a: number, len: number, w: number, depth: number): string => {
+        let s = '';
+        let px = x;
+        let py = y;
+        let d = `M${px.toFixed(1)} ${py.toFixed(1)}`;
+        const n = 5;
+        for (let i = 0; i < n; i++) {
+          a += (r() - 0.5) * 0.9;
+          px += Math.cos(a) * (len / n);
+          py += Math.sin(a) * (len / n);
+          d += ` L${px.toFixed(1)} ${py.toFixed(1)}`;
+          if (depth > 0 && r() < 0.35) s += crack(px, py, a + (r() < 0.5 ? 0.9 : -0.9), len * 0.45, w * 0.6, depth - 1);
+        }
+        return `<path d="${d}" fill="none" stroke="${INK}" stroke-width="${w.toFixed(1)}"/>` + s;
+      };
+      for (let i = 0; i < 4; i++) o += crack(100, 100, (i / 4) * Math.PI * 2 + r(), 80, 3.2, 2);
+      return o;
+    })(),
+  },
+  {
+    id: 'cercle-rituel', name: 'Cercle rituel', category: 'donjon', tags: ['cercle', 'magie', 'rituel', 'invocation', 'culte'], w: 2, h: 2,
+    body: (() => {
+      const star = Array.from({ length: 5 }, (_, i) => { const a = -Math.PI / 2 + (i * 4 * Math.PI) / 5; return `${(100 + Math.cos(a) * 62).toFixed(1)} ${(100 + Math.sin(a) * 62).toFixed(1)}`; });
+      let o = `<circle cx="100" cy="100" r="86" fill="#9b2f2f" fill-opacity="0.12" stroke="#8c2a2a" stroke-width="4"/><circle cx="100" cy="100" r="74" fill="none" stroke="#8c2a2a" stroke-width="2.5"/>`;
+      o += `<path d="M${star.join(' L')} Z" fill="none" stroke="#8c2a2a" stroke-width="3"/>`;
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        const x = 100 + Math.cos(a) * 80;
+        const y = 100 + Math.sin(a) * 80;
+        o += `<path d="M${(x - 3).toFixed(1)} ${(y - 3).toFixed(1)} l6 6 M${(x + 3).toFixed(1)} ${(y - 3).toFixed(1)} l-6 6" stroke="#8c2a2a" stroke-width="1.8"/>`;
+      }
+      for (let i = 0; i < 5; i++) {
+        const a = -Math.PI / 2 + (i * 2 * Math.PI) / 5;
+        o += candle(100 + Math.cos(a) * 62, 100 + Math.sin(a) * 62);
+      }
+      return o;
+    })(),
+  },
+  // ─── Intérieur (série 2) ───
+  {
+    id: 'evier', name: 'Évier', category: 'mobilier', tags: ['évier', 'cuisine', 'lavabo', 'bassine'], w: 1, h: 1,
+    body: `<rect x="8" y="16" width="84" height="70" rx="5" fill="url(#wood)" stroke-width="${SW}"/>
+<rect x="18" y="26" width="64" height="50" rx="10" fill="url(#metal)" stroke-width="3.5"/>
+<rect x="24" y="32" width="52" height="38" rx="7" fill="#8fc9d6" stroke-width="2"/>
+<circle cx="50" cy="60" r="3" fill="#55524e" stroke-width="1.5"/>
+<path d="M50 14 V30" stroke="#7c776f" stroke-width="5"/><circle cx="50" cy="14" r="4" fill="#c9a24a" stroke-width="2"/>`,
+  },
+  {
+    id: 'paravent', name: 'Paravent', category: 'mobilier', tags: ['paravent', 'chambre', 'bain', 'cloison'], w: 2, h: 1,
+    body: `<path d="M12 60 L60 30 L108 60 L156 30 L190 52" fill="none" stroke="${INK}" stroke-width="16" stroke-linejoin="miter"/>
+<path d="M12 60 L60 30 L108 60 L156 30 L190 52" fill="none" stroke="#8c5a3a" stroke-width="10" stroke-linejoin="miter"/>
+<path d="M12 60 L60 30 L108 60 L156 30 L190 52" fill="none" stroke="#e8c97a" stroke-width="3" stroke-dasharray="6 5"/>
+${[12, 60, 108, 156, 190].map((x, i) => `<circle cx="${x}" cy="${[60, 30, 60, 30, 52][i]}" r="5" fill="#5e3d22" stroke-width="2"/>`).join('')}`,
+  },
+  {
+    id: 'piano', name: 'Piano', category: 'mobilier', tags: ['piano', 'clavecin', 'musique', 'salon', 'manoir'], w: 2, h: 1,
+    body: `<rect x="10" y="12" width="180" height="56" rx="5" fill="#3a2a22" stroke-width="${SW}"/>
+<rect x="16" y="16" width="168" height="40" rx="3" fill="#4e382c" stroke-width="2"/>${shine('M20 20 H180', '#c9a27a', 0.4)}
+<rect x="20" y="56" width="160" height="20" fill="#f6f1e4" stroke-width="3"/>
+${Array.from({ length: 19 }, (_, i) => `<path d="M${28 + i * 8} 56 V76" stroke-width="1"/>`).join('')}
+${Array.from({ length: 19 }, (_, i) => (i % 7 === 2 || i % 7 === 6 ? '' : `<rect x="${26 + i * 8}" y="56" width="4.5" height="12" fill="${INK}" stroke="none"/>`)).join('')}
+<rect x="76" y="80" width="48" height="14" rx="4" fill="#7a3a2e" stroke-width="3"/>`,
+  },
+  {
+    id: 'tapis-rond', name: 'Tapis rond', category: 'mobilier', tags: ['tapis', 'rond', 'salon', 'décor'], w: 2, h: 2,
+    body: `<circle cx="100" cy="100" r="86" fill="#c9b99a" stroke-width="${SW}"/>
+<circle cx="100" cy="100" r="74" fill="#8c3a31" stroke-width="2.5"/><circle cx="100" cy="100" r="62" fill="#d8c8a4" stroke-width="2"/>
+<circle cx="100" cy="100" r="40" fill="#5e6f8c" stroke-width="2"/><circle cx="100" cy="100" r="18" fill="#d8c8a4" stroke-width="2"/>
+${Array.from({ length: 24 }, (_, i) => { const a = (i / 24) * Math.PI * 2; return `<circle cx="${(100 + Math.cos(a) * 51).toFixed(1)}" cy="${(100 + Math.sin(a) * 51).toFixed(1)}" r="3" fill="#8c3a31" stroke="none"/>`; }).join('')}
+${Array.from({ length: 48 }, (_, i) => { const a = (i / 48) * Math.PI * 2; return `<path d="M${(100 + Math.cos(a) * 86).toFixed(1)} ${(100 + Math.sin(a) * 86).toFixed(1)} L${(100 + Math.cos(a) * 93).toFixed(1)} ${(100 + Math.sin(a) * 93).toFixed(1)}" stroke-width="1.5" stroke="#8a7a5a"/>`; }).join('')}`,
+  },
+  {
+    id: 'tapis-ovale', name: 'Tapis ovale', category: 'mobilier', tags: ['tapis', 'ovale', 'chambre', 'tressé'], w: 2, h: 1,
+    body: `${[0, 1, 2, 3, 4].map((i) => `<ellipse cx="100" cy="50" rx="${90 - i * 14}" ry="${40 - i * 7}" fill="${['#9a7b5a', '#c4a57a', '#7a5a7a', '#d8c8a4', '#9a7b5a'][i]}" stroke-width="${i === 0 ? SW : 2}"/>`).join('')}
+${Array.from({ length: 30 }, (_, i) => { const a = (i / 30) * Math.PI * 2; return `<path d="M${(100 + Math.cos(a) * 83).toFixed(1)} ${(50 + Math.sin(a) * 36).toFixed(1)} l${(Math.cos(a + 0.6) * 6).toFixed(1)} ${(Math.sin(a + 0.6) * 4).toFixed(1)}" stroke-width="1.2" stroke="#5e4426"/>`; }).join('')}`,
+  },
+  {
+    id: 'jarres', name: 'Jarres', category: 'mobilier', tags: ['jarre', 'amphore', 'poterie', 'cellier', 'réserve'], w: 1, h: 1,
+    body: [[34, 36, 20], [68, 40, 15], [46, 72, 16]].map(([x, y, s], k) => `<circle cx="${x + 4}" cy="${y + 5}" r="${s}" fill="#141226" fill-opacity="0.35" stroke="none" filter="url(#sh)"/><circle cx="${x}" cy="${y}" r="${s}" fill="${['#c47a4a', '#b0663c', '#d08a56'][k]}" stroke-width="3.5"/><circle cx="${x}" cy="${y}" r="${s * 0.45}" fill="#5e3420" stroke-width="2.5"/><path d="M${x - s * 0.7} ${y - s * 0.4} A${s * 0.8} ${s * 0.8} 0 0 1 ${x - s * 0.1} ${y - s * 0.8}" fill="none" stroke="#f3c79a" stroke-width="2.5" stroke-opacity="0.8"/>`).join(''),
+  },
+  {
+    id: 'etabli', name: 'Établi', category: 'mobilier', tags: ['établi', 'outils', 'atelier', 'forge', 'menuisier'], w: 2, h: 1,
+    body: `<rect x="8" y="18" width="184" height="66" rx="4" fill="url(#wood)"/>${planks(8, 18, 184, 66, 2, false, 581)}
+<rect x="8" y="18" width="184" height="66" rx="4" fill="none" stroke-width="${SW}"/>
+<path d="M30 30 L70 34" stroke="#7a5a32" stroke-width="5"/><rect x="66" y="27" width="18" height="12" rx="2" fill="url(#metal)" stroke-width="2.5" transform="rotate(6 75 33)"/>
+<path d="M98 30 V66" stroke="#7a5a32" stroke-width="5"/><path d="M90 66 h16 l-4 10 h-8 z" fill="url(#metal)" stroke-width="2.5"/>
+<path d="M124 56 L170 44" stroke="url(#metal)" stroke-width="6"/><path d="M124 56 L170 44" fill="none" stroke-width="1.5"/><rect x="112" y="52" width="14" height="10" rx="2" fill="#7a5a32" stroke-width="2" transform="rotate(-15 119 57)"/>
+<circle cx="40" cy="64" r="4" fill="#9a958c" stroke-width="1.5"/><circle cx="52" cy="70" r="3" fill="#9a958c" stroke-width="1.5"/><path d="M146 28 h14 M150 24 v8" stroke-width="2"/>
+${shine('M14 22 H186', '#ffe2b8')}`,
+  },
+  {
+    id: 'lanterne', name: 'Lanterne', category: 'lumieres', tags: ['lanterne', 'lumière', 'lampe'], w: 1, h: 1,
+    body: `<circle cx="50" cy="50" r="40" fill="#f6c45a" fill-opacity="0.22" stroke="none"/>
+<rect x="34" y="34" width="32" height="32" rx="5" fill="#4a4540" stroke-width="3.5"/>
+<rect x="39" y="39" width="22" height="22" rx="3" fill="url(#fire)" stroke-width="2"/>
+<path d="M50 39 V61 M39 50 H61" stroke-width="2"/><circle cx="50" cy="50" r="5" fill="#4a4540" stroke-width="2"/>
+<path d="M44 34 q6 -10 12 0" fill="none" stroke-width="3"/>`,
+  },
+  {
+    id: 'vaisselle', name: 'Vaisselle', category: 'mobilier', tags: ['vaisselle', 'assiettes', 'repas', 'taverne', 'cuisine'], w: 1, h: 1,
+    body: `${plate(32, 34, 14)}${plate(66, 62, 12)}${mug(68, 26)}${mug(28, 72)}
+<path d="M40 30 q4 6 -2 10" fill="#d4776a" stroke-width="1.5"/><circle cx="70" cy="58" r="4" fill="#e6b04a" stroke-width="1.2"/><circle cx="62" cy="66" r="3.5" fill="#8fae4f" stroke-width="1.2"/>
+<path d="M48 48 l10 -2 M48 54 l10 4" stroke="#7c776f" stroke-width="2.5"/>`,
+  },
+  {
+    id: 'livres', name: 'Pile de livres', category: 'mobilier', tags: ['livres', 'bibliothèque', 'grimoire', 'étude'], w: 1, h: 1,
+    body: [['#6e4b8a', 0, -8], ['#8c3a31', 8, 4], ['#3e5d8c', -6, 10], ['#4e6b3a', 4, -2]].map(([c, dx, rot], i) => `<g transform="rotate(${rot} 50 50) translate(${dx} ${i * -3})"><rect x="22" y="30" width="56" height="40" rx="3" fill="${c}" stroke-width="3"/><path d="M28 30 V70" stroke="#e8d9a8" stroke-width="2.5"/><rect x="72" y="33" width="4" height="34" fill="#f3ead2" stroke="none"/></g>`).join('') + `<path d="M38 46 h28 M38 52 h20" stroke="#e0b040" stroke-width="2" transform="rotate(-2 50 50) translate(4 -9)"/>`,
+  },
+  {
+    id: 'panier-legumes', name: 'Panier de légumes', category: 'mobilier', tags: ['panier', 'légumes', 'marché', 'cuisine', 'ferme'], w: 1, h: 1,
+    body: `<ellipse cx="54" cy="56" rx="38" ry="32" fill="#141226" fill-opacity="0.3" stroke="none" filter="url(#sh)"/>
+<ellipse cx="50" cy="50" rx="38" ry="32" fill="url(#straw)" stroke-width="${SW}"/>
+${Array.from({ length: 6 }, (_, i) => `<ellipse cx="50" cy="50" rx="${36 - i * 0.5}" ry="${30 - i * 0.5}" fill="none" stroke="#a8862f" stroke-width="1" stroke-dasharray="3 4" stroke-dashoffset="${i * 2}"/>`).join('')}
+<circle cx="38" cy="44" r="9" fill="#d4453a" stroke-width="2"/><circle cx="56" cy="40" r="8" fill="#8fae4f" stroke-width="2"/><circle cx="62" cy="58" r="9" fill="#e6943a" stroke-width="2"/>
+<path d="M30 60 L50 54 L46 62 Z" fill="#e6943a" stroke-width="1.8"/><path d="M30 60 l-6 -4 M30 60 l-6 2" stroke="#4f7330" stroke-width="2"/>
+<circle cx="46" cy="66" r="6" fill="#7a4a8a" stroke-width="1.8"/>`,
+  },
+  {
+    id: 'table-nuit', name: 'Table de nuit', category: 'mobilier', tags: ['table de nuit', 'chevet', 'chambre'], w: 1, h: 1,
+    body: `<rect x="18" y="18" width="64" height="64" rx="5" fill="url(#wood)"/>${grain(18, 18, 64, 64, 591)}
+<rect x="18" y="18" width="64" height="64" rx="5" fill="none" stroke-width="${SW}"/>
+${candle(40, 42)}<rect x="52" y="52" width="20" height="16" rx="2" fill="#8c3a31" stroke-width="2" transform="rotate(12 62 60)"/>
+${shine('M22 22 H78', '#ffe2b8')}`,
+  },
   // ─── Lumières ───
   {
     id: 'torche', name: 'Torche murale', category: 'lumieres', tags: ['torche', 'lumière'], w: 1, h: 1,
