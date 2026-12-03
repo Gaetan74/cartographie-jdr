@@ -240,14 +240,14 @@ export function drawTerrainRegion(ctx: CanvasRenderingContext2D, terrain: Terrai
           const k = y * mw + x;
           const r = raw[k];
           let v = 0;
-          if (r > -0.5) {
+          if (r > -0.5 && Math.abs(r - level) < 0.25) {
             // distance approchée à la courbe = écart / pente : un trait d'épaisseur régulière
-            const at = (xx: number, yy: number) => {
-              const q = raw[Math.min(mh - 1, Math.max(0, yy)) * mw + Math.min(mw - 1, Math.max(0, xx))];
-              return q < -0.5 ? 0 : q;
-            };
-            const gx = (at(x + 1, y) - at(x - 1, y)) / 2;
-            const gy = (at(x, y + 1) - at(x, y - 1)) / 2;
+            const xl = x > 0 ? k - 1 : k;
+            const xr = x < mw - 1 ? k + 1 : k;
+            const yu = y > 0 ? k - mw : k;
+            const yd = y < mh - 1 ? k + mw : k;
+            const gx = (Math.max(0, raw[xr]) - Math.max(0, raw[xl])) / 2;
+            const gy = (Math.max(0, raw[yd]) - Math.max(0, raw[yu])) / 2;
             const grad = Math.hypot(gx, gy) + 1e-4;
             v = Math.max(0, Math.min(1, 1.5 - Math.abs(r - level) / grad / halfPx));
           }

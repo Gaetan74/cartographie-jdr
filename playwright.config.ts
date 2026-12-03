@@ -2,7 +2,8 @@ import { defineConfig } from '@playwright/test';
 
 export default defineConfig({
   testDir: 'e2e',
-  timeout: 60_000,
+  // les machines d'intégration continue rendent en WebGL logiciel : bien plus lent
+  timeout: process.env.CI ? 180_000 : 60_000,
   use: {
     baseURL: 'http://localhost:4173',
     viewport: { width: 1440, height: 900 },
