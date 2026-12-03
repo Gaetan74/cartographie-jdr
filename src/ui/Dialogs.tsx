@@ -177,7 +177,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
   const doc = useEditor((s) => s.doc);
   const level = useEditor(currentLevel);
   const [preset, setPreset] = useState<'image' | 'eryndral'>('eryndral');
-  const [opts, setOpts] = useState<ImageExportOptions>({ ppc: 100, format: 'png', quality: 0.92, grid: false, mode: 'player' });
+  const [opts, setOpts] = useState<ImageExportOptions>({ ppc: 100, format: 'png', quality: 0.92, grid: false, mode: 'player', ambiance: useEditor.getState().ambiance });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const set = (o: Partial<ImageExportOptions>) => setOpts((p) => ({ ...p, ...o }));
@@ -254,6 +254,10 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
           </label>
         </>
       )}
+      <label className="field">
+        <span>Ambiance (lavis, vignettage, grain du papier)</span>
+        <input type="checkbox" checked={opts.ambiance} onChange={(e) => set({ ambiance: e.target.checked })} />
+      </label>
       <div className="callout" data-testid="export-summary">
         <span style={{ color: 'var(--ok)' }}>
           <Icon name="check" />

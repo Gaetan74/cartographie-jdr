@@ -72,6 +72,28 @@ const generators: Record<string, (ctx: CanvasRenderingContext2D) => void> = {
         ctx.stroke();
       });
     }
+
+    // touffes d'herbe à l'encre, éparses, comme dessinées à la plume
+    const t = rng(77);
+    ctx.strokeStyle = 'rgba(52,66,28,0.62)';
+    ctx.lineWidth = 1.4;
+    for (let i = 0; i < 90; i++) {
+      const x = t() * TILE_PX;
+      const y = t() * TILE_PX;
+      const s = 3 + t() * 3;
+      const blades = 2 + Math.floor(t() * 3);
+      const lean = (t() - 0.5) * 0.6;
+      wrapped((dx, dy) => {
+        ctx.beginPath();
+        for (let b = 0; b < blades; b++) {
+          const bx = x + dx + (b - (blades - 1) / 2) * s * 0.7;
+          const a = -Math.PI / 2 + lean + (b - (blades - 1) / 2) * 0.45;
+          ctx.moveTo(bx, y + dy);
+          ctx.quadraticCurveTo(bx + Math.cos(a) * s * 0.4, y + dy + Math.sin(a) * s * 0.6, bx + Math.cos(a) * s * 1.4, y + dy + Math.sin(a) * s * 1.4);
+        }
+        ctx.stroke();
+      });
+    }
   },
   dirt(ctx) {
     watercolor(ctx, hex('#cdb48f'), hex('#9c7f5c'), 21);
@@ -145,7 +167,7 @@ const generators: Record<string, (ctx: CanvasRenderingContext2D) => void> = {
     for (let i = 0; i < 1040; i++) ctx.fillRect(r() * TILE_PX, r() * TILE_PX, 1.2, 1.2);
   },
   water(ctx) {
-    watercolor(ctx, hex('#7fb0cc'), hex('#3f6f93'), 61, 1.1);
+    watercolor(ctx, hex('#8fcac6'), hex('#4b8ea3'), 61, 1.0);
     const r = rng(29);
     ctx.strokeStyle = 'rgba(230,245,255,0.45)';
     ctx.lineWidth = 1.5;

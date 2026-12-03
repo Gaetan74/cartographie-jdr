@@ -95,6 +95,42 @@ export function terrainDiff(prev: TerrainData | undefined, next: TerrainData): C
   return { x0: Math.floor(x0 / S), y0: Math.floor(y0 / S), x1: Math.ceil(x1 / S), y1: Math.ceil(y1 / S) };
 }
 
+/** Flou de boîte (deux passes) sur le canal alpha d'une image RGBA */
+function boxBlur(rgba: Uint8ClampedArray, w: number, h: number, r: number): Float32Array {
+  let a = new Float32Array(w * h);
+  for (let k = 0; k < a.length; k++) a[k] = rgba[k * 4 + 3];
+  const tmp = new Float32Array(w * h);
+  for (let pass = 0; pass < 2; pass++) {
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        let sum = 0;
+        let n = 0;
+        for (let i = -r; i <= r; i++) {
+          const xx = x + i;
+          if (xx < 0 || xx >= w) continue;
+          sum += a[y * w + xx];
+          n++;
+        }
+        tmp[y * w + x] = sum / n;
+      }
+    }
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        let sum = 0;
+        let n = 0;
+        for (let i = -r; i <= r; i++) {
+          const yy = y + i;
+          if (yy < 0 || yy >= h) continue;
+          sum += tmp[yy * w + x];
+          n++;
+        }
+        a[y * w + x] = sum / n;
+      }
+    }
+  }
+  return a;
+}
+
 /** Masque d'une couche sur une zone (en sous-cases), alpha = poids */
 function regionMask(layer: TerrainData['layers'][number], sx0: number, sy0: number, sw: number, sh: number): ImageData {
   const img = new ImageData(sw, sh);
@@ -176,29 +212,105 @@ export function drawTerrainRegion(ctx: CanvasRenderingContext2D, terrain: Terrai
     const d = img.data;
     const gx = M.x0 * MASK_PPC;
     const gy = M.y0 * MASK_PPC;
+    // poids lissés + bord irrégulier, avant seuillage
+    const raw = new Float32Array(mw * mh);
     for (let y = 0; y < mh; y++) {
       for (let x = 0; x < mw; x++) {
-        const i = (y * mw + x) * 4 + 3;
-        const a = d[i] / 255;
-        if (a <= 0) continue;
-        const n = edgeNoise(x + gx, y + gy) - 0.5;
-        const v = (a - 0.5 + n * 0.55) * 2.2 + 0.5;
-        d[i] = Math.max(0, Math.min(255, (v < 0 ? 0 : v > 1 ? 1 : v * v * (3 - 2 * v)) * 255));
+        const k = y * mw + x;
+        const a = d[k * 4 + 3] / 255;
+        raw[k] = a <= 0 ? -1 : a + (edgeNoise(x + gx, y + gy) - 0.5) * 0.55;
       }
     }
-    mctx.putImageData(img, 0, 0);
+    /** Masque seuillé ; `grow` > 0 l'élargit, < 0 le rétrécit */
+    const shape = (grow: number, sharp = 2.2) => {
+      for (let k = 0; k < raw.length; k++) {
+        const r = raw[k];
+        let v = r < -0.5 ? 0 : (r - 0.5 + grow) * sharp + 0.5;
+        v = v < 0 ? 0 : v > 1 ? 1 : v * v * (3 - 2 * v);
+        d[k * 4] = d[k * 4 + 1] = d[k * 4 + 2] = 255;
+        d[k * 4 + 3] = v * 255;
+      }
+      mctx.putImageData(img, 0, 0);
+      return mid!;
+    };
+    /** Trait fin le long d'une courbe de niveau du masque (berge) */
+    const contour = (level: number, halfPx: number) => {
+      for (let y = 0; y < mh; y++) {
+        for (let x = 0; x < mw; x++) {
+          const k = y * mw + x;
+          const r = raw[k];
+          let v = 0;
+          if (r > -0.5) {
+            // distance approchée à la courbe = écart / pente : un trait d'épaisseur régulière
+            const at = (xx: number, yy: number) => {
+              const q = raw[Math.min(mh - 1, Math.max(0, yy)) * mw + Math.min(mw - 1, Math.max(0, xx))];
+              return q < -0.5 ? 0 : q;
+            };
+            const gx = (at(x + 1, y) - at(x - 1, y)) / 2;
+            const gy = (at(x, y + 1) - at(x, y - 1)) / 2;
+            const grad = Math.hypot(gx, gy) + 1e-4;
+            v = Math.max(0, Math.min(1, 1.5 - Math.abs(r - level) / grad / halfPx));
+          }
+          d[k * 4] = d[k * 4 + 1] = d[k * 4 + 2] = 255;
+          d[k * 4 + 3] = v * 255;
+        }
+      }
+      mctx.putImageData(img, 0, 0);
+      return mid!;
+    };
     const lctx = layerCanvas.getContext('2d')!;
-    lctx.save();
-    lctx.globalCompositeOperation = 'source-over';
-    lctx.clearRect(0, 0, pxW, pxH);
-    lctx.translate(-ox, -oy);
-    fillPattern(lctx, layer.textureId, ppc, ox, oy, pxW, pxH);
-    lctx.globalCompositeOperation = 'destination-in';
-    lctx.imageSmoothingEnabled = true;
-    lctx.imageSmoothingQuality = 'high';
-    lctx.drawImage(mid, 0, 0, mw, mh, M.x0 * ppc, M.y0 * ppc, (M.x1 - M.x0) * ppc, (M.y1 - M.y0) * ppc);
-    lctx.restore();
-    ctx.drawImage(layerCanvas, ox, oy);
+    const paint = (fill: (c: CanvasRenderingContext2D) => void, mask: HTMLCanvasElement, op: GlobalCompositeOperation = 'source-over', alpha = 1, at: CellRect = M) => {
+      lctx.save();
+      lctx.globalCompositeOperation = 'source-over';
+      lctx.clearRect(0, 0, pxW, pxH);
+      lctx.translate(-ox, -oy);
+      fill(lctx);
+      lctx.globalCompositeOperation = 'destination-in';
+      lctx.imageSmoothingEnabled = true;
+      lctx.imageSmoothingQuality = 'high';
+      lctx.drawImage(mask, 0, 0, mask.width, mask.height, at.x0 * ppc, at.y0 * ppc, (at.x1 - at.x0) * ppc, (at.y1 - at.y0) * ppc);
+      lctx.restore();
+      ctx.save();
+      ctx.globalCompositeOperation = op;
+      ctx.globalAlpha = alpha;
+      ctx.drawImage(layerCanvas!, ox, oy);
+      ctx.restore();
+    };
+    const solid = (color: string) => (c: CanvasRenderingContext2D) => {
+      c.fillStyle = color;
+      c.fillRect(ox, oy, pxW, pxH);
+    };
+    const isWater = layer.textureId === 'water';
+    // l'eau a une berge : un liseré d'encre, puis de l'eau claire sur les bords
+    paint((c) => fillPattern(c, layer.textureId, ppc, ox, oy, pxW, pxH), shape(0));
+    if (isWater) {
+      // l'eau s'assombrit en s'éloignant de la rive : masque très flou (1 px par case)
+      // zone élargie de 4 cases : le flou se raccorde sans couture entre tuiles
+      const E = { x0: Math.max(0, R.x0 - 4), y0: Math.max(0, R.y0 - 4), x1: Math.min(mapW, R.x1 + 4), y1: Math.min(mapH, R.y1 + 4) };
+      const ew = (E.x1 - E.x0) * TERRAIN_SUBDIV;
+      const eh = (E.y1 - E.y0) * TERRAIN_SUBDIV;
+      const src = canvas(ew, eh);
+      src.getContext('2d')!.putImageData(regionMask(layer, E.x0 * TERRAIN_SUBDIV, E.y0 * TERRAIN_SUBDIV, ew, eh), 0, 0);
+      const tw = (E.x1 - E.x0) * 2;
+      const th = (E.y1 - E.y0) * 2;
+      const tiny = canvas(tw, th);
+      const tctx = tiny.getContext('2d', { willReadFrequently: true })!;
+      tctx.imageSmoothingEnabled = true;
+      tctx.imageSmoothingQuality = 'high';
+      tctx.drawImage(src, 0, 0, tw, th);
+      const ti = tctx.getImageData(0, 0, tw, th);
+      const blurred = boxBlur(ti.data, tw, th, 3);
+      for (let k = 0; k < blurred.length; k++) {
+        const v = Math.max(0, (blurred[k] / 255 - 0.55) / 0.45);
+        ti.data[k * 4 + 3] = v * v * 255;
+      }
+      tctx.putImageData(ti, 0, 0);
+      paint(solid('#2f6d86'), shape(-0.14, 1.8), 'multiply', 0.35);
+      paint(solid('#23557a'), tiny, 'multiply', 0.55, E);
+      // écume claire juste à l'intérieur, puis le trait d'encre de la berge
+      paint(solid('#f2fbf8'), contour(0.66, 1.3), 'source-over', 0.55);
+      paint(solid('#2b2620'), contour(0.5, 0.9), 'source-over', 0.8);
+    }
   }
 
   // lavis : variations douces de lumière à grande échelle

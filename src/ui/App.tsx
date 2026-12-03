@@ -212,6 +212,7 @@ export function App() {
             items={[
               { label: 'Cadrer la carte', run: () => editorRef.current?.fit() },
               { label: 'Afficher / masquer la grille', kbd: 'G', run: () => set({ showGrid: !useEditor.getState().showGrid }) },
+              { label: "Afficher / masquer l'ambiance", run: () => set({ ambiance: !useEditor.getState().ambiance }) },
               { label: 'Magnétisme', run: () => set({ snap: !useEditor.getState().snap }) },
             ]}
           />

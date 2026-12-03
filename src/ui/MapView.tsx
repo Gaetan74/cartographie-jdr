@@ -26,6 +26,7 @@ export function MapView() {
   const tool = useEditor((s) => s.tool);
   const snap = useEditor((s) => s.snap);
   const showGrid = useEditor((s) => s.showGrid);
+  const ambiance = useEditor((s) => s.ambiance);
   const doc = useEditor((s) => s.doc);
   const status = useEditor((s) => s.status);
   const levelName = useEditor((s) => currentLevel(s).name);
@@ -105,6 +106,10 @@ export function MapView() {
         <label>
           <input type="checkbox" checked={showGrid} onChange={(e) => set({ showGrid: e.target.checked })} />
           Grille visible
+        </label>
+        <label>
+          <input type="checkbox" checked={ambiance} onChange={(e) => set({ ambiance: e.target.checked })} />
+          Ambiance
         </label>
         <span>Zoom {Math.round(zoom * 100)} %</span>
         <span>

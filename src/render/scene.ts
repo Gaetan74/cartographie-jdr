@@ -1,3 +1,4 @@
+import { ambianceCanvas } from './ambiance';
 import { BlurFilter, Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
 import { cutWall, openingGeometry, type WallPiece } from '../model/geometry';
 import type { AssetDef, Layer, Level, MapDoc, Vec2, Wall, WallStyle } from '../model/types';
@@ -25,6 +26,8 @@ export interface SceneOptions {
   /** Pixels par case du terrain composé */
   terrainPpc: number;
   getAsset: (id: string) => AssetDef | undefined;
+  /** Lavis froid, vignettage et grain de papier sur toute la carte */
+  ambiance: boolean;
 }
 
 interface LayerNode {
@@ -97,10 +100,11 @@ export class MapScene {
   private terrainTiles = new Map<string, { canvas: HTMLCanvasElement; sprite: Sprite; rect: CellRect }>();
   private terrainPpc = 0;
   private grid = new Graphics();
+  private ambiance: Sprite | null = null;
   private nodes = new Map<string, LayerNode>();
   private last: Partial<{
     terrain: unknown; walls: unknown; openings: unknown; objects: unknown; lights: unknown; notes: unknown;
-    layers: unknown; mode: string; w: number; h: number; showGrid: boolean; gridWidth: number; markers: boolean;
+    layers: unknown; mode: string; w: number; h: number; showGrid: boolean; gridWidth: number; markers: boolean; ambiance: boolean;
   }> = {};
   private destroyed = false;
   /** Appelé quand une texture d'asset finit de charger */
@@ -124,11 +128,13 @@ export class MapScene {
     if (L.lights !== level.lights || L.layers !== level.layers || L.markers !== opts.editorMarkers) this.drawLights(level, opts);
     if (L.notes !== level.notes || L.layers !== level.layers || modeChanged) this.drawNotes(level, opts.mode);
     if (sizeChanged || L.showGrid !== opts.showGrid || L.gridWidth !== opts.gridWidth) this.drawGrid(doc, opts);
+    if (sizeChanged || L.ambiance !== opts.ambiance) this.drawAmbiance(doc, opts.ambiance);
 
     Object.assign(L, {
       terrain: level.terrain, walls: level.walls, openings: level.openings, objects: level.objects,
       lights: level.lights, notes: level.notes, layers: level.layers, mode: opts.mode,
       w: doc.width, h: doc.height, showGrid: opts.showGrid, gridWidth: opts.gridWidth, markers: opts.editorMarkers,
+      ambiance: opts.ambiance,
     });
   }
 
@@ -158,6 +164,7 @@ export class MapScene {
       }
       this.root.addChild(node.container);
     }
+    if (this.ambiance) this.root.addChild(this.ambiance);
     this.root.addChild(this.grid);
   }
 
@@ -471,6 +478,22 @@ export class MapScene {
       pin.addChild(bg, label);
       node.notes.addChild(pin);
     }
+  }
+
+  private drawAmbiance(doc: MapDoc, on: boolean) {
+    if (this.ambiance) {
+      this.ambiance.destroy(); // la texture reste en cache (une par taille de carte)
+      this.ambiance = null;
+    }
+    if (!on) return;
+    const sprite = new Sprite(Texture.from(ambianceCanvas(doc.width, doc.height)));
+    sprite.blendMode = 'multiply';
+    sprite.width = doc.width * CELL;
+    sprite.height = doc.height * CELL;
+    sprite.label = 'ambiance';
+    this.ambiance = sprite;
+    if (this.grid.parent === this.root) this.root.addChildAt(sprite, this.root.getChildIndex(this.grid));
+    else this.root.addChild(sprite);
   }
 
   private drawGrid(doc: MapDoc, opts: SceneOptions) {

@@ -34,6 +34,8 @@ export interface EditorState {
   selection: SelectionRef[];
   snap: boolean;
   showGrid: boolean;
+  /** Lavis, vignettage et grain de papier */
+  ambiance: boolean;
   viewMode: 'gm' | 'player';
   brush: BrushSettings;
   wallStyle: WallStyle;
@@ -89,6 +91,7 @@ export const useEditor = create<EditorState>()((set, get) => ({
   selection: [],
   snap: true,
   showGrid: true,
+  ambiance: true,
   viewMode: 'gm',
   brush: { textureId: 'dirt', radius: 1.5, strength: 0.5, softness: 0.7, erase: false },
   wallStyle: 'stone',

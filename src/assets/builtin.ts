@@ -127,8 +127,26 @@ function treeCanopy(cx: number, cy: number, R: number, seed: number, grad = 'lea
       d += ` Q${(cx + Math.cos(am) * bulge).toFixed(1)} ${(cy + Math.sin(am) * bulge).toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)}`;
     }
   }
-  let out = `<path d="${d} Z" fill="url(#${grad})" stroke-width="${SW + 1}"/>`;
+  const cid = `cc${seed}`;
+  let out = `<clipPath id="${cid}"><path d="${d} Z"/></clipPath>`;
+  out += `<path d="${d} Z" fill="url(#${grad})" stroke="none"/>`;
+  out += `<g clip-path="url(#${cid})">`;
+  // ombre propre en bas à droite (la lumière vient du haut à gauche)
+  out += `<circle cx="${cx + R * 0.55}" cy="${cy + R * 0.55}" r="${R * 0.95}" fill="#1f3a1a" fill-opacity="0.28" stroke="none"/>`;
+  // hachures en petites boucles, plus serrées dans l'ombre
+  for (let i = 0; i < Math.round(R * 0.9); i++) {
+    const a = r() * Math.PI * 2;
+    const dist = R * Math.sqrt(r()) * 0.95;
+    const x = cx + Math.cos(a) * dist;
+    const y = cy + Math.sin(a) * dist;
+    const shadow = (x - cx + y - cy) / (R * 1.4); // -1 … 1
+    if (r() > 0.35 + shadow * 0.55) continue;
+    const s = R * (0.05 + r() * 0.04);
+    out += `<path d="M${(x - s).toFixed(1)} ${y.toFixed(1)} a${s.toFixed(1)} ${(s * 0.8).toFixed(1)} 0 1 1 ${(s * 1.6).toFixed(1)} ${(s * 0.3).toFixed(1)}" fill="none" stroke="#2c4a1c" stroke-width="1.5" stroke-opacity="0.7"/>`;
+  }
+  out += `</g>`;
   out += `<path d="${d} Z" fill="#000" stroke="none" filter="url(#wc)"/>`;
+  out += `<path d="${d} Z" fill="none" stroke-width="${SW + 1}"/>`;
   // touffes de feuillage plus claires, et petites encoches d'encre
   for (let i = 0; i < 7; i++) {
     const a = r() * Math.PI * 2;
@@ -381,6 +399,10 @@ ${shine('M26 36 A30 30 0 0 1 46 22', '#d8d3ca', 0.6)}`,
 <path d="M96 82 L132 128 L124 176 L58 170 Z" fill="#737a88" stroke-width="3"/>
 <path d="M96 82 L58 170 L22 122 L36 64 Z" fill="#9aa1ae" stroke-width="3"/>
 <path d="M48 62 L76 34 L120 34" fill="none" stroke="#eef2f6" stroke-width="3" stroke-opacity="0.8"/>
+<clipPath id="rk1"><path d="M96 82 L132 128 L124 176 L58 170 Z"/></clipPath>
+<g clip-path="url(#rk1)" stroke-width="1.4" stroke-opacity="0.55">${Array.from({ length: 12 }, (_, i) => `<path d="M${50 + i * 9} 190 L${90 + i * 9} 80"/>`).join('')}</g>
+<clipPath id="rk2"><path d="M96 82 L176 66 L172 136 L132 128 Z"/></clipPath>
+<g clip-path="url(#rk2)" stroke-width="1.2" stroke-opacity="0.4">${Array.from({ length: 10 }, (_, i) => `<path d="M${100 + i * 9} 150 L${130 + i * 9} 60"/>`).join('')}</g>
 <path d="M120 120 l14 10 M70 120 l-8 14 M150 90 l10 -4" stroke-width="2"/>
 <path d="M40 150 q8 -6 14 2 M150 150 q6 -8 14 -2" fill="none" stroke="#6e8f3c" stroke-width="4"/>`,
   },

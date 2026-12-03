@@ -14,6 +14,8 @@ export interface ImageExportOptions {
   /** Grille dessinée sur l'image */
   grid: boolean;
   mode: 'gm' | 'player';
+  /** Lavis, vignettage et grain de papier */
+  ambiance: boolean;
 }
 
 /** Taille maximale d'image acceptée par les navigateurs (côté et surface) */
@@ -75,6 +77,7 @@ export async function exportLevelImage(
     showGrid: opts.grid,
     gridWidth: Math.max(1, (CELL / opts.ppc) * 1.2),
     editorMarkers: false,
+    ambiance: opts.ambiance,
     terrainPpc: opts.ppc,
     getAsset,
   });
