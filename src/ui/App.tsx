@@ -4,13 +4,13 @@ import { loadLastMap, loadUserAssets, saveMap } from '../io/db';
 import { isTyping } from '../render/editorView';
 import { useEditor, type ToolId } from '../state/store';
 import { deleteSelection, duplicateSelection } from '../tools/tools';
-import { ExportDialog, HelpDialog, NewMapDialog, OpenDialog } from './Dialogs';
+import { ExportDialog, GenerateDialog, HelpDialog, NewMapDialog, OpenDialog } from './Dialogs';
 import { Icon } from './icons';
 import { LeftPanel } from './LeftPanel';
 import { editorRef, MapView } from './MapView';
 import { RightPanel } from './RightPanel';
 
-type DialogId = 'new' | 'open' | 'export' | 'help' | null;
+type DialogId = 'new' | 'generate' | 'open' | 'export' | 'help' | null;
 
 const TOOLS: { id: ToolId; label: string; key: string; icon: string }[] = [
   { id: 'select', label: 'Sélection', key: 'V', icon: 'select' },
@@ -195,6 +195,7 @@ export function App() {
             label="Fichier"
             items={[
               { label: 'Nouvelle carte…', run: () => setDialog('new') },
+              { label: 'Générer une carte…', run: () => setDialog('generate') },
               { label: 'Ouvrir…', run: () => setDialog('open') },
               'sep',
               { label: 'Enregistrer le fichier .carte', kbd: 'Ctrl+S', run: () => saveCarteFile() },
@@ -249,6 +250,9 @@ export function App() {
             Vue joueur
           </button>
         </div>
+        <button className="secondary" onClick={() => setDialog('generate')} title="Créer un donjon, une caverne, un village ou une région de départ">
+          Générer…
+        </button>
         <button className="primary" onClick={() => setDialog('export')}>
           Exporter
         </button>
@@ -269,6 +273,7 @@ export function App() {
         <RightPanel />
       </div>
       {dialog === 'new' && <NewMapDialog onClose={() => setDialog(null)} />}
+      {dialog === 'generate' && <GenerateDialog onClose={() => setDialog(null)} />}
       {dialog === 'open' && <OpenDialog onClose={() => setDialog(null)} />}
       {dialog === 'export' && <ExportDialog onClose={() => setDialog(null)} />}
       {dialog === 'help' && <HelpDialog onClose={() => setDialog(null)} />}

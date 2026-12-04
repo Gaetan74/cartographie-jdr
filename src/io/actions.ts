@@ -1,3 +1,4 @@
+import { generateMap, type GenOptions } from '../gen';
 import { REGION_DECOR, createDoc, uid } from '../model/doc';
 import type { AssetDef } from '../model/types';
 import { useEditor } from '../state/store';
@@ -19,6 +20,17 @@ export async function newMap(opts: { name: string; width: number; height: number
   st().loadDoc(doc);
   if (opts.region) st().set({ showGrid: false, tool: 'scatter' });
   await saveMap(doc);
+}
+
+/** Crée une nouvelle carte générée : tout y reste modifiable (murs, portes, sols, objets…) */
+export async function generateNewMap(opts: GenOptions) {
+  await flushSave();
+  const doc = generateMap(opts);
+  st().loadDoc(doc);
+  const region = opts.kind === 'region';
+  st().set({ showGrid: !region, tool: region ? 'scatter' : 'select', status: `Carte générée avec la graine « ${opts.seed} ». Tout se retouche : murs, portes, sols, objets, tracés, textes.` });
+  await saveMap(doc);
+  return doc;
 }
 
 /** Enregistre tout de suite (utilisé avant de changer de carte) */

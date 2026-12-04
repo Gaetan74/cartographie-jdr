@@ -20,6 +20,8 @@ Tout tourne dans le navigateur, sans serveur. La carte est enregistrée automati
 | Lumières | L | Source avec rayon vif et faible, couleur |
 | Notes MJ | N | Notes cachées aux joueurs |
 
+**Générer…** (en haut à droite, ou Fichier › Générer une carte) crée une carte de départ : donjon, caverne, village ou région. On choisit une graine (la même graine redonne la même carte), une taille et une densité ; pour un village, avec ou sans rivière ; pour une région, la forme des terres (continent, île, côte, terres intérieures). Le résultat n'est fait que d'éléments normaux de l'éditeur (murs, portes, sols peints, objets, rivières et routes, textes, notes MJ) : tout se retouche ensuite.
+
 Export (Ctrl+E) : image PNG ou WebP à 50–200 px par case. Le préréglage **Eryndral** donne une image sans grille dessinée et affiche la taille d'une case en pixels, à reporter dans Eryndral.
 
 ## Développer
@@ -39,6 +41,7 @@ Organisation du code :
 - `src/render` : le rendu PixiJS (scène, terrain en tuiles, textures générées).
 - `src/tools` : les outils (murs, portes, pinceau, objets…) et la sélection.
 - `src/io` : sauvegarde IndexedDB, fichier .carte, export image.
+- `src/gen` : la génération procédurale (donjon, caverne, village, région), à partir d'une graine.
 - `src/ui` : l'interface React.
 
 ## Mise en ligne
