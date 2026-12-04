@@ -1,3 +1,4 @@
+import { normalizeNote } from './notes';
 import { DOC_VERSION, type GridSettings, type Layer, type LayerKind, type Level, type MapDecor, type MapDoc } from './types';
 
 let counter = 0;
@@ -104,7 +105,7 @@ export function normalizeDoc(raw: unknown): MapDoc {
       openings: lv.openings ?? [],
       objects: lv.objects ?? [],
       lights: lv.lights ?? [],
-      notes: lv.notes ?? [],
+      notes: (lv.notes ?? []).map(normalizeNote),
     };
   });
   return {

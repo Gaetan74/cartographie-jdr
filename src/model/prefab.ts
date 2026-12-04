@@ -5,6 +5,7 @@
 // Les positions d'un prefab sont en cases, relatives à son coin haut-gauche ;
 // les éléments ne gardent pas leur calque mais le TYPE de calque (sol, objets,
 // murs…), pour retrouver le bon calque sur la carte d'arrivée.
+import { normalizeNote } from './notes';
 import type { Draft } from 'immer';
 import { uid } from './doc';
 import { getWeight, setWeight } from './terrain';
@@ -427,9 +428,11 @@ export function placePrefab(
     level.paths.push({ ...rest, id, layerId: layerFor(layer), points: o.points.map(mv) });
     out.paths.push(id);
   }
+  const anchorIds = new Map<string, string>();
   for (const o of p.objects) {
     const { layer, ...rest } = clone(o);
     const id = uid('ob');
+    anchorIds.set(`object:${o.id}`, id);
     level.objects.push({ ...rest, id, layerId: layerFor(layer), position: mv(o.position) });
     out.objects.push(id);
   }
@@ -442,13 +445,15 @@ export function placePrefab(
   for (const o of p.labels) {
     const { layer, ...rest } = clone(o);
     const id = uid('tx');
+    anchorIds.set(`label:${o.id}`, id);
     level.labels.push({ ...rest, id, layerId: layerFor(layer), position: mv(o.position) });
     out.labels.push(id);
   }
   for (const o of p.notes) {
-    const { layer, ...rest } = clone(o);
+    const { layer, anchor, ...rest } = clone(o);
     const id = uid('n');
-    level.notes.push({ ...rest, id, layerId: layerFor(layer), position: mv(o.position) });
+    const anchorId = anchor && anchorIds.get(`${anchor.kind}:${anchor.id}`);
+    level.notes.push({ ...rest, ...(anchor && anchorId ? { anchor: { kind: anchor.kind, id: anchorId } } : {}), id, layerId: layerFor(layer), position: mv(o.position) });
     out.notes.push(id);
   }
   return out;
@@ -499,7 +504,11 @@ export function normalizePrefab(raw: unknown): Prefab {
     openings: arr(p.openings),
     objects: arr(p.objects),
     lights: arr(p.lights),
-    notes: arr(p.notes),
+    notes: arr(p.notes).map((n) => {
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { layerId: _unused, ...rest } = normalizeNote({ ...n, layerId: '' });
+      return { ...rest, layer: n.layer };
+    }),
     labels: arr(p.labels),
     cliffs: arr(p.cliffs),
     paths: arr(p.paths),

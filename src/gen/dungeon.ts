@@ -6,6 +6,7 @@ import { DIRS4, Grid, LevelBuilder, chaikin, components, dist, gridPath, paintWh
 import { Furnisher, type Rect, type Side, rectCenter } from './furnish';
 import { dungeonName } from './names';
 import { type Rng, chance, makeNoise, makeRng, pick, randInt, randRange, shuffle, weighted } from './random';
+import { caveNoteText, roomNoteText } from './noteTexts';
 
 export interface DungeonOptions {
   seed: string;
@@ -280,10 +281,11 @@ export function generateDungeon(opts: DungeonOptions): MapDoc {
   }
 
   // ── 8. Mobilier ──
+  const noteRng = makeRng(`donjon-notes:${opts.seed}`);
   for (const r of kept) {
     const f = new Furnisher(b, rng, r, doorCells.get(r));
     furnishRoom(f, r, rng, density);
-    b.note({ x: r.x + 0.6, y: r.y + 0.6 }, `${r.index}. ${ROLE_NAMES[r.role]}`);
+    b.note({ x: r.x + 0.6, y: r.y + 0.6 }, ROLE_NAMES[r.role], { number: r.index, text: roomNoteText(noteRng, r.role) });
   }
   // débris dans les couloirs
   const corridorCells: [number, number][] = [];
@@ -471,25 +473,27 @@ export function generateCave(opts: DungeonOptions): MapDoc {
     }
     return null;
   };
+  const noteRng = makeRng(`caverne-notes:${opts.seed}`);
+  let noteNo = 0;
   const camp = pickSpot(3, 6);
   if (camp) {
     b.object('feu-camp', camp);
     b.object('peau-ours', { x: camp.x + 1.6, y: camp.y + 0.3 }, { rotation: Math.round(rng() * 360), scale: 0.9 });
     b.object('sacs', { x: camp.x - 1.4, y: camp.y + 0.8 });
     b.object('tas-bois', { x: camp.x - 0.4, y: camp.y - 1.4 }, { rotation: Math.round(rng() * 40 - 20) });
-    b.note(camp, 'Campement');
+    b.note(camp, 'Campement', { number: ++noteNo, text: caveNoteText(noteRng, 'camp') });
   }
   const loot = pickSpot(2, 8);
   if (loot) {
     b.object('coffre', loot, { rotation: Math.round(rng() * 60 - 30) });
     b.object('cailloux', { x: loot.x + 0.9, y: loot.y + 0.6 }, { scale: 0.7, floor: true });
-    b.note(loot, 'Trésor caché');
+    b.note(loot, 'Trésor caché', { number: ++noteNo, text: caveNoteText(noteRng, 'loot') });
   }
   const lair = pickSpot(3, 8);
   if (lair) {
     b.object('racines', lair, { rotation: Math.round(rng() * 360), scale: 1.3, floor: true });
     b.object('feuilles', { x: lair.x + 0.8, y: lair.y - 0.5 }, { floor: true });
-    b.note(lair, 'Antre');
+    b.note(lair, 'Antre', { number: ++noteNo, text: caveNoteText(noteRng, 'lair') });
   }
 
   // éboulis, rochers, champignons : plus serrés près des parois

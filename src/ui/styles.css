@@ -199,3 +199,27 @@ input[type='checkbox'] { accent-color: var(--accent); }
 }
 .ai-variant[aria-pressed='true'] { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .ai-variant img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+
+/* Notes du MJ */
+input.input { background: var(--bg-deep); border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; }
+.linkish { background: none; border: 0; padding: 0; color: var(--accent); font-size: 12px; text-transform: none; letter-spacing: 0; font-weight: 500; }
+.linkish:hover { text-decoration: underline; }
+.linkish[aria-pressed='true'] { color: var(--text); }
+.notelist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+.noteitem { width: 100%; display: flex; gap: 9px; align-items: flex-start; text-align: left; background: none; border: 1px solid transparent; border-radius: 8px; padding: 6px; }
+.noteitem:hover { background: var(--panel-2); }
+.noteitem.active { background: var(--accent-soft); border-color: var(--accent); }
+.noteseal { flex: 0 0 auto; width: 26px; height: 26px; border-radius: 50%; background: #8a2a1a; color: #fff; display: grid; place-items: center; font: bold 12px Georgia, serif; box-shadow: 0 0 0 2px #f6eedc inset; }
+.noteseal.pin { font-size: 14px; }
+.noteseal.pv { background: #2f6b3a; }
+.notebody { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.notebody b { font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.notebody small { color: var(--text-faint); font-size: 11.5px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.notetools { display: flex; align-items: center; gap: 2px; margin-bottom: -6px; }
+.notetools .icon-btn { width: 28px; height: 26px; font-size: 13px; color: var(--text-dim); }
+.notetools .icon-btn:hover { background: var(--panel-2); }
+textarea.notetext { min-height: 150px; line-height: 1.45; }
+.notepreview { background: #f7f0e1; color: #2b2116; border-radius: 6px; padding: 8px 10px; font: 13px/1.5 Georgia, serif; min-height: 80px; max-height: 320px; overflow: auto; }
+.notepreview p, .notepreview ul, .notepreview ol { margin: 0 0 6px; }
+.notepreview ul, .notepreview ol { padding-left: 18px; }
+.notepreview h4, .notepreview h5, .notepreview h6 { margin: 6px 0 4px; font-size: 13px; }

@@ -68,6 +68,8 @@ export interface EditorState {
   labelSize: number;
   openingKind: OpeningKind;
   openingWidth: number;
+  /** Outil Notes : numéroter les nouveaux repères */
+  noteAutoNumber: boolean;
   /** Asset choisi pour l'outil Objet */
   placingAssetId: string | null;
   /** Calque choisi dans le panneau (reçoit les objets s'il est de type sol/objets) */
@@ -84,6 +86,8 @@ export interface EditorState {
   savePrefabOpen: boolean;
   /** Fenêtre « Créer un objet avec l'IA » ouverte */
   aiAssetOpen: boolean;
+  /** Fenêtre « Livret du MJ » ouverte */
+  notesBookOpen: boolean;
   /** Noms des cartes enregistrées (liens de zoom, fil d'Ariane) ; rafraîchi au changement de carte */
   mapNames: Record<string, string>;
   status: string;
@@ -132,6 +136,8 @@ export const useEditor = create<EditorState>()((set, get) => ({
   showGrid: true,
   ambiance: true,
   viewMode: 'gm',
+  noteAutoNumber: true,
+  notesBookOpen: false,
   brush: { textureId: 'dirt', radius: 1.5, strength: 0.5, softness: 0.7, erase: false, perHex: true },
   wallStyle: 'stone',
   wallThickness: 0.25,

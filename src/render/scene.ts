@@ -36,6 +36,12 @@ export interface SceneOptions {
   getAsset: (id: string) => AssetDef | undefined;
   /** Lavis froid, vignettage et grain de papier sur toute la carte */
   ambiance: boolean;
+  /**
+   * Notes MJ : repère et titre (éditeur), repère numéroté seul (export du
+   * plan du MJ) ou rien. En vue joueur, seules les notes « visibles des
+   * joueurs » apparaissent. Défaut : full.
+   */
+  notes?: 'full' | 'markers' | 'none';
 }
 
 interface LayerNode {
@@ -50,7 +56,6 @@ interface LayerNode {
   openings?: Graphics;
   objects?: Map<string, Sprite>;
   lights?: Container;
-  notes?: Container;
 }
 
 let glowTexture: Texture | null = null;
@@ -117,9 +122,11 @@ export class MapScene {
   private decor: Container | null = null;
   private echo = false;
   private nodes = new Map<string, LayerNode>();
+  /** Repères des notes, au-dessus de tout le reste */
+  private notesRoot = new Container({ label: 'notes' });
   private last: Partial<{
     terrain: unknown; walls: unknown; cliffs: unknown; paths: unknown; labels: unknown; openings: unknown; objects: unknown; lights: unknown; notes: unknown;
-    layers: unknown; decor: unknown; mode: string; w: number; h: number; showGrid: boolean; gridWidth: number; gridKey: string; markers: boolean; ambiance: boolean;
+    layers: unknown; decor: unknown; mode: string; notesMode: string; w: number; h: number; showGrid: boolean; gridWidth: number; gridKey: string; markers: boolean; ambiance: boolean;
   }> = {};
   private destroyed = false;
   /** Appelé quand une texture d'asset finit de charger */
@@ -154,14 +161,14 @@ export class MapScene {
     if (L.labels !== level.labels || L.layers !== level.layers) this.drawLabels(level);
     if (L.objects !== level.objects || L.layers !== level.layers) this.syncObjects(level, opts);
     if (L.lights !== level.lights || L.layers !== level.layers || L.markers !== opts.editorMarkers) this.drawLights(level, opts);
-    if (L.notes !== level.notes || L.layers !== level.layers || modeChanged) this.drawNotes(level, opts.mode);
+    if (L.notes !== level.notes || L.layers !== level.layers || modeChanged || L.notesMode !== (opts.notes ?? 'full')) this.drawNotes(level, opts.mode, opts.notes ?? 'full');
     if (sizeChanged || L.showGrid !== opts.showGrid || L.gridWidth !== opts.gridWidth || L.gridKey !== gridKey(doc)) this.drawGrid(doc, opts);
     if (sizeChanged || L.ambiance !== opts.ambiance) this.drawAmbiance(doc, opts.ambiance);
     if (sizeChanged || L.decor !== doc.decor || (doc.decor?.legend && L.objects !== level.objects) || L.layers !== level.layers) this.drawDecor(doc, level, opts);
 
     Object.assign(L, {
       terrain: level.terrain, walls: level.walls, cliffs: level.cliffs, paths: level.paths, labels: level.labels, openings: level.openings, objects: level.objects,
-      lights: level.lights, notes: level.notes, layers: level.layers, decor: doc.decor, mode: opts.mode,
+      lights: level.lights, notes: level.notes, layers: level.layers, decor: doc.decor, mode: opts.mode, notesMode: opts.notes ?? 'full',
       w: doc.width, h: doc.height, showGrid: opts.showGrid, gridWidth: opts.gridWidth, gridKey: gridKey(doc), markers: opts.editorMarkers,
       ambiance: opts.ambiance,
     });
@@ -198,6 +205,7 @@ export class MapScene {
     if (this.ambiance) this.root.addChild(this.ambiance);
     if (this.decor) this.root.addChild(this.decor);
     this.root.addChild(this.grid);
+    this.root.addChild(this.notesRoot);
   }
 
   private node(layerId: string): LayerNode | undefined {
@@ -498,32 +506,47 @@ export class MapScene {
     }
   }
 
-  private drawNotes(level: Level, mode: 'gm' | 'player') {
-    for (const node of this.nodes.values()) node.notes?.removeChildren().forEach((c) => c.destroy());
+  private drawNotes(level: Level, mode: 'gm' | 'player', how: 'full' | 'markers' | 'none') {
+    this.notesRoot.removeChildren().forEach((c) => c.destroy({ children: true }));
+    if (how === 'none') return;
     for (const note of level.notes) {
+      // en vue joueur, c'est la note qui décide (le calque Notes MJ est caché aux joueurs)
+      const layer = level.layers.find((l) => l.id === note.layerId);
+      if (!layer?.visible) continue;
       if (mode === 'player' && !note.playerVisible) continue;
-      const node = this.node(note.layerId);
-      if (!node) continue;
-      if (!node.notes) {
-        node.notes = new Container();
-        node.container.addChild(node.notes);
-      }
-      const pin = new Container();
+      const pin = new Container({ label: `note:${note.id}` });
       pin.position.set(note.position.x * CELL, note.position.y * CELL);
       const g = new Graphics();
-      g.circle(0, 0, 16).fill(0xc2410c).stroke({ width: 3, color: 0xffffff });
-      g.moveTo(-6, -6).lineTo(6, 6).moveTo(6, -6).lineTo(-6, 6).stroke({ width: 3, color: 0xffffff });
-      pin.addChild(g);
-      const text = note.text.trim() || 'Note';
-      const label = new Text({
-        text: text.length > 60 ? text.slice(0, 57) + '…' : text,
-        style: { fontFamily: 'Inter, sans-serif', fontSize: 20, fill: 0xf3e9d8, wordWrap: true, wordWrapWidth: 320 },
-      });
-      const bg = new Graphics();
-      bg.roundRect(22, -label.height / 2 - 6, label.width + 20, label.height + 12, 6).fill({ color: 0x1e2128, alpha: 0.92 });
-      label.position.set(32, -label.height / 2);
-      pin.addChild(bg, label);
-      node.notes.addChild(pin);
+      const seal = note.playerVisible ? 0x2f6b3a : 0x8a2a1a;
+      if (note.number !== undefined) {
+        g.circle(0, 2, 21).fill({ color: 0x000000, alpha: 0.35 });
+        g.circle(0, 0, 20).fill(seal).stroke({ width: 3, color: 0xf6eedc });
+        g.circle(0, 0, 15).stroke({ width: 1.5, color: 0xf6eedc, alpha: 0.55 });
+        pin.addChild(g);
+        const num = new Text({
+          text: String(note.number),
+          style: { fontFamily: 'Georgia, serif', fontWeight: 'bold', fontSize: note.number >= 100 ? 15 : 20, fill: 0xffffff },
+        });
+        num.anchor.set(0.5);
+        num.position.set(0, 1);
+        pin.addChild(num);
+      } else {
+        g.circle(0, 0, 14).fill(seal).stroke({ width: 3, color: 0xf6eedc });
+        g.circle(0, 0, 4).fill(0xf6eedc);
+        pin.addChild(g);
+      }
+      if (how === 'full') {
+        const title = note.title.trim() || 'Note';
+        const label = new Text({
+          text: title.length > 48 ? title.slice(0, 45) + '…' : title,
+          style: { fontFamily: 'Inter, sans-serif', fontSize: 19, fill: 0xf3e9d8, wordWrap: true, wordWrapWidth: 300 },
+        });
+        const bg = new Graphics();
+        bg.roundRect(26, -label.height / 2 - 6, label.width + 20, label.height + 12, 6).fill({ color: 0x1e2128, alpha: 0.88 });
+        label.position.set(36, -label.height / 2);
+        pin.addChild(bg, label);
+      }
+      this.notesRoot.addChild(pin);
     }
   }
 

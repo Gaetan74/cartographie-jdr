@@ -94,7 +94,7 @@ describe('génération procédurale', () => {
     const houses = lv.walls.filter((w) => w.closed);
     expect(houses.length).toBeGreaterThanOrEqual(5);
     for (const h of houses) expect(lv.openings.filter((o) => o.wallId === h.id && o.kind === 'door')).toHaveLength(1);
-    expect(lv.notes.some((n) => n.text.includes('Taverne'))).toBe(true);
+    expect(lv.notes.some((n) => n.title.includes('Taverne') && n.number !== undefined && n.text.length > 0)).toBe(true);
     expect(lv.objects.some((o) => o.assetId === 'pont-bois')).toBe(true);
     expect(lv.terrain.layers.some((l) => l.textureId === 'water')).toBe(true);
     // pas deux maisons qui se chevauchent

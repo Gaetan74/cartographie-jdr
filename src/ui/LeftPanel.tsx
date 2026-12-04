@@ -11,6 +11,7 @@ import { forgetAssetTexture } from '../render/assetTextures';
 import { useEditor } from '../state/store';
 import { Icon } from './icons';
 import { PrefabPanel } from './PrefabPanel';
+import { NotesPanel } from './NotesPanel';
 
 function Slider(props: { label: string; value: number; min: number; max: number; step: number; format?: (v: number) => string; onChange: (v: number) => void }) {
   return (
@@ -441,7 +442,7 @@ export function LeftPanel() {
       {tool === 'path' && <PathOptions />}
       {tool === 'scatter' && <ScatterOptions />}
       {tool === 'label' && <LabelOptions />}
-      {tool === 'prefab' ? <PrefabPanel /> : <Library />}
+      {tool === 'prefab' ? <PrefabPanel /> : tool === 'note' ? <NotesPanel /> : <Library />}
     </aside>
   );
 }

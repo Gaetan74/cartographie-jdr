@@ -6,6 +6,7 @@ import { isTyping } from '../render/editorView';
 import { useEditor, type ToolId } from '../state/store';
 import { deleteSelection, duplicateSelection } from '../tools/tools';
 import { AiAssetDialog } from './AiAssetDialog';
+import { NotesBookDialog } from './NotesBook';
 import { ExportDialog, GenerateDialog, HelpDialog, NewMapDialog, OpenDialog, SavePrefabDialog } from './Dialogs';
 import { Icon } from './icons';
 import { LeftPanel } from './LeftPanel';
@@ -115,6 +116,7 @@ export function App() {
   const hasSelection = useEditor((s) => s.selection.length > 0);
   const savePrefabOpen = useEditor((s) => s.savePrefabOpen);
   const aiAssetOpen = useEditor((s) => s.aiAssetOpen);
+  const notesBookOpen = useEditor((s) => s.notesBookOpen);
   const { set, undo, redo } = useEditor.getState();
   useAutosave();
 
@@ -136,7 +138,7 @@ export function App() {
   // raccourcis clavier
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (dialog || useEditor.getState().savePrefabOpen || useEditor.getState().aiAssetOpen) return;
+      if (dialog || useEditor.getState().savePrefabOpen || useEditor.getState().aiAssetOpen || useEditor.getState().notesBookOpen) return;
       const ctrl = e.ctrlKey || e.metaKey;
       const k = e.key.toLowerCase();
       // Enregistrer et exporter marchent même pendant une saisie
@@ -206,6 +208,7 @@ export function App() {
               'sep',
               { label: 'Enregistrer le fichier .carte', kbd: 'Ctrl+S', run: () => saveCarteFile() },
               { label: 'Exporter l\'image…', kbd: 'Ctrl+E', run: () => setDialog('export') },
+              { label: 'Livret du MJ (notes)…', run: () => set({ notesBookOpen: true }) },
             ]}
           />
           <Menu
@@ -287,6 +290,7 @@ export function App() {
       {dialog === 'help' && <HelpDialog onClose={() => setDialog(null)} />}
       {savePrefabOpen && <SavePrefabDialog onClose={() => set({ savePrefabOpen: false })} />}
       {aiAssetOpen && <AiAssetDialog onClose={() => set({ aiAssetOpen: false })} />}
+      {notesBookOpen && <NotesBookDialog onClose={() => set({ notesBookOpen: false })} />}
     </div>
   );
 }

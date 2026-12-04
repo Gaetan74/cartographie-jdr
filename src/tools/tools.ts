@@ -20,6 +20,7 @@ import { hexAt, hexCenter, hexCorners, hexesInRadius, type HexCell } from '../mo
 import { hexScatterItems } from '../model/hexScatter';
 import { placePrefab, prefabOrigin, transformPrefab, type Prefab } from '../model/prefab';
 import { getPrefab } from '../io/prefabs';
+import { anchorName, nextNoteNumber } from '../model/notes';
 import type { Layer, LayerKind, Level, Vec2 } from '../model/types';
 import { getAsset } from '../state/assets';
 import { currentLevel, useEditor, type SelectionRef, type ToolId } from '../state/store';
@@ -986,8 +987,21 @@ function createNoteTool(): Tool {
       const layer = targetLayer(lv, ['notes']);
       if (!layer) return;
       const id = uid('n');
+      // cliquer sur un objet ou un nom de lieu y rattache la note
+      const anchor = hit && (hit.kind === 'object' || hit.kind === 'label') ? { kind: hit.kind, id: hit.id } : undefined;
+      const place = anchor ? anchorName(lv, anchor, (a) => getAsset(a)?.name) : null;
+      const number = st().noteAutoNumber ? nextNoteNumber(lv.notes) : undefined;
       st().edit((l) => {
-        l.notes.push({ id, layerId: layer.id, position: { ...e.p }, text: 'Nouvelle note', playerVisible: false });
+        l.notes.push({
+          id,
+          layerId: layer.id,
+          position: { x: Math.round(e.p.x * 100) / 100, y: Math.round(e.p.y * 100) / 100 },
+          title: place ?? (number !== undefined ? `Lieu ${number}` : 'Nouvelle note'),
+          text: '',
+          ...(number !== undefined ? { number } : {}),
+          ...(anchor ? { anchor } : {}),
+          playerVisible: false,
+        });
       });
       st().select([{ kind: 'note', id }]);
     },
@@ -1020,6 +1034,10 @@ export function deleteSelection() {
     lv.openings = lv.openings.filter((o) => !openings.has(o.id) && !walls.has(o.wallId));
     lv.lights = lv.lights.filter((l) => !lights.has(l.id));
     lv.notes = lv.notes.filter((n) => !notes.has(n.id));
+    // le lieu disparaît : la note reste, détachée
+    for (const n of lv.notes) {
+      if (n.anchor && ((n.anchor.kind === 'object' && objects.has(n.anchor.id)) || (n.anchor.kind === 'label' && labels.has(n.anchor.id)))) delete n.anchor;
+    }
   });
   st().select([]);
 }
@@ -1108,7 +1126,7 @@ export function moveSelection(dx: number, dy: number) {
     for (const c of lv.paths) if (has('path', c.id)) c.points = c.points.map((p) => ({ x: p.x + dx, y: p.y + dy }));
     for (const l of lv.labels) if (has('label', l.id)) l.position = { x: l.position.x + dx, y: l.position.y + dy };
     for (const l of lv.lights) if (has('light', l.id)) l.position = { x: l.position.x + dx, y: l.position.y + dy };
-    for (const n of lv.notes) if (has('note', n.id)) n.position = { x: n.position.x + dx, y: n.position.y + dy };
+    for (const n of lv.notes) if (has('note', n.id) || (n.anchor && has(n.anchor.kind, n.anchor.id))) n.position = { x: n.position.x + dx, y: n.position.y + dy };
   });
 }
 
@@ -1205,7 +1223,8 @@ function createSelectTool(): Tool {
         }
         for (const n of lv.notes) {
           const b = base.notes.find((x) => x.id === n.id);
-          if (b && has('note', n.id)) n.position = { x: b.position.x + dx, y: b.position.y + dy };
+          // une note suit le lieu auquel elle est rattachée
+          if (b && (has('note', n.id) || (b.anchor && has(b.anchor.kind, b.anchor.id)))) n.position = { x: b.position.x + dx, y: b.position.y + dy };
         }
         // une ouverture glisse le long de son mur
         for (const s of openingSel) {

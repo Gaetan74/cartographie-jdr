@@ -179,11 +179,31 @@ export interface Light {
   intensity: number;
 }
 
+/** Élément de la carte auquel une note est rattachée */
+export interface NoteAnchor {
+  kind: 'object' | 'label';
+  id: string;
+}
+
+/**
+ * Note du MJ : un repère numéroté posé sur un lieu, une salle ou un objet.
+ * Cachée en vue joueur et dans les exports, sauf si `playerVisible`.
+ */
 export interface Note {
   id: string;
   layerId: string;
   position: Vec2;
+  /** Titre court, affiché à côté du repère (« Salle du trésor ») */
+  title: string;
+  /**
+   * Texte de la note, en Markdown léger : **gras**, *italique*,
+   * listes « - », titres « # ».
+   */
   text: string;
+  /** Numéro du repère (1, 2, 3…) ; absent = simple épingle */
+  number?: number;
+  /** Lieu suivi : la note se déplace avec lui */
+  anchor?: NoteAnchor;
   playerVisible: boolean;
 }
 
