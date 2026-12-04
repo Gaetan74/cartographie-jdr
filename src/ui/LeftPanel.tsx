@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { BUILTIN_ASSETS, CATEGORY_LABELS, SCATTER_SETS, TERRAIN_TEXTURES } from '../assets/builtin';
 import { LABEL_STYLE_NAMES } from '../render/labelDecor';
+import { BORDER_COLORS } from '../render/pathDecor';
 import type { LabelStyle, PathKind } from '../model/types';
 import { deleteUserAsset } from '../io/db';
 import { importImages } from '../io/actions';
@@ -136,22 +137,36 @@ function CliffOptions() {
 
 const PATH_NAMES: [PathKind, string][] = [
   ['river', 'Rivière'],
+  ['royal', 'Route royale'],
   ['road', 'Route'],
-  ['trail', 'Sentier'],
+  ['trail', 'Chemin'],
+  ['searoute', 'Route maritime'],
+  ['border', 'Frontière'],
 ];
+
+const PATH_HINTS: Record<PathKind, string> = {
+  river: 'Trace depuis la source : la rivière s\'élargit en descendant. Finis-la dans un lac ou la mer peints au pinceau « Eau ».',
+  royal: 'Grande route pavée bordée d\'encre, avec ses bornes. Un pont se pose tout seul là où elle croise une rivière.',
+  road: 'Route de terre avec ses ornières. Un pont se pose tout seul là où elle croise une rivière.',
+  trail: 'Chemin ou sentier en pointillés, comme sur les cartes anciennes. Il franchit les rivières sur une passerelle de bois.',
+  searoute: 'Route de navigation en tirets sur la mer ; les chevrons indiquent le sens du tracé.',
+  border: 'Frontière entre deux royaumes : liseré coloré et trait en tirets-points.',
+};
 
 function PathOptions() {
   const kind = useEditor((s) => s.pathKind);
   const widths = useEditor((s) => s.pathWidth);
+  const borderColor = useEditor((s) => s.borderColor);
   const set = useEditor.getState().set;
-  const max = kind === 'trail' ? 0.4 : 4;
-  const min = kind === 'trail' ? 0.04 : 0.2;
+  const thin = kind === 'trail' || kind === 'searoute';
+  const max = thin ? 0.4 : 4;
+  const min = thin ? 0.03 : 0.15;
   return (
     <div className="panel-section">
-      <div className="panel-title">Rivières, routes et sentiers</div>
-      <div className="segmented" role="group" aria-label="Type de tracé">
+      <div className="panel-title">Rivières, routes et frontières</div>
+      <div className="segmented" role="group" aria-label="Type de tracé" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr' }}>
         {PATH_NAMES.map(([id, label]) => (
-          <button key={id} aria-pressed={kind === id} onClick={() => set({ pathKind: id })} style={{ flex: 1 }}>
+          <button key={id} aria-pressed={kind === id} onClick={() => set({ pathKind: id })}>
             {label}
           </button>
         ))}
@@ -160,18 +175,30 @@ function PathOptions() {
         label={kind === 'river' ? 'Largeur à l\'embouchure' : 'Largeur'}
         min={min}
         max={max}
-        step={kind === 'trail' ? 0.02 : 0.1}
+        step={thin ? 0.01 : 0.05}
         value={widths[kind]}
         format={(v) => v.toFixed(2)}
         onChange={(v) => set({ pathWidth: { ...widths, [kind]: v } })}
       />
-      <p className="hint">
-        {kind === 'river'
-          ? 'Trace depuis la source : la rivière s\'élargit en descendant. Finis-la dans un lac ou la mer peints au pinceau « Eau ».'
-          : kind === 'road'
-            ? 'Une route de terre avec ses ornières. Pose un pont (bibliothèque) là où elle croise une rivière.'
-            : 'Un sentier en pointillés, comme sur les cartes anciennes.'}
-      </p>
+      {kind === 'border' && <BorderColors value={borderColor} onChange={(borderColor) => set({ borderColor })} />}
+      <p className="hint">{PATH_HINTS[kind]}</p>
+    </div>
+  );
+}
+
+export function BorderColors({ value, onChange }: { value: string; onChange: (c: string) => void }) {
+  return (
+    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }} role="group" aria-label="Couleur de la frontière">
+      {BORDER_COLORS.map(([c, name]) => (
+        <button
+          key={c}
+          title={name}
+          aria-label={name}
+          aria-pressed={value === c}
+          onClick={() => onChange(c)}
+          style={{ width: 26, height: 26, padding: 0, borderRadius: 13, background: c, outline: value === c ? '2px solid var(--accent, #e0a458)' : 'none', outlineOffset: 2 }}
+        />
+      ))}
     </div>
   );
 }

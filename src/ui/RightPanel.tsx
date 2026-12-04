@@ -1,7 +1,9 @@
 import type { Draft } from 'immer';
-import type { CliffStyle, LabelStyle, Level, OpeningKind, OpeningState, PathKind, WallStyle } from '../model/types';
+import type { CliffStyle, FrameStyle, LabelStyle, MapDecor, Level, OpeningKind, OpeningState, PathKind, WallStyle } from '../model/types';
 import { LABEL_STYLE_NAMES } from '../render/labelDecor';
 import { getAsset } from '../state/assets';
+import { BorderColors } from './LeftPanel';
+import { NO_DECOR } from '../model/doc';
 import { currentLevel, useEditor } from '../state/store';
 import { deleteSelection, mirrorSelection, rotateSelection } from '../tools/tools';
 import { Icon } from './icons';
@@ -87,10 +89,13 @@ function Properties() {
   const edit = useEditor.getState().edit;
   if (!selection.length) {
     return (
-      <div className="panel-section">
-        <div className="panel-title">Propriétés</div>
-        <p className="hint">Sélectionne un élément (outil Sélection, V) pour le régler ici.</p>
-      </div>
+      <>
+        <div className="panel-section">
+          <div className="panel-title">Propriétés</div>
+          <p className="hint">Sélectionne un élément (outil Sélection, V) pour le régler ici.</p>
+        </div>
+        <DecorPanel />
+      </>
     );
   }
   if (selection.length > 1) {
@@ -230,10 +235,14 @@ function Properties() {
         <Field label="Type">
           <select value={c.kind} onChange={(e) => up((x) => void (x.kind = e.target.value as PathKind))}>
             <option value="river">Rivière</option>
+            <option value="royal">Route royale</option>
             <option value="road">Route</option>
-            <option value="trail">Sentier</option>
+            <option value="trail">Chemin</option>
+            <option value="searoute">Route maritime</option>
+            <option value="border">Frontière</option>
           </select>
         </Field>
+        {c.kind === 'border' && <BorderColors value={c.color ?? '#b03a2e'} onChange={(col) => up((x) => void (x.color = col))} />}
         <Field label="Largeur">
           <input type="number" min={0.04} max={6} step={0.1} value={c.width} onChange={(e) => up((x) => void (x.width = Math.min(6, Math.max(0.04, Number(e.target.value) || 0.5))))} />
         </Field>
@@ -394,6 +403,44 @@ function Properties() {
         <input type="checkbox" checked={n.playerVisible} onChange={(e) => up((x) => void (x.playerVisible = e.target.checked))} />
       </Field>
       {remove}
+    </div>
+  );
+}
+
+const FRAME_NAMES: [FrameStyle, string][] = [
+  ['none', 'Aucun'],
+  ['simple', 'Simple'],
+  ['ornate', 'Orné'],
+];
+
+/** Habillage de la carte : cadre, parchemin, échelle, légende, côtes */
+function DecorPanel() {
+  const decor = useEditor((s) => s.doc.decor) ?? NO_DECOR;
+  const editDoc = useEditor.getState().editDoc;
+  const up = (patch: Partial<MapDecor>, key?: string) => editDoc((d) => void (d.decor = { ...(d.decor ?? NO_DECOR), ...patch }), key);
+  return (
+    <div className="panel-section">
+      <div className="panel-title">Habillage de la carte</div>
+      <div className="segmented" role="group" aria-label="Cadre">
+        {FRAME_NAMES.map(([id, label]) => (
+          <button key={id} aria-pressed={decor.frame === id} onClick={() => up({ frame: id })} style={{ flex: 1 }}>
+            {label}
+          </button>
+        ))}
+      </div>
+      <Field label={`Parchemin vieilli ${Math.round(decor.aging * 100)} %`}>
+        <input type="range" aria-label="Parchemin vieilli" min={0} max={1} step={0.05} value={decor.aging} onChange={(e) => up({ aging: Number(e.target.value) }, 'decor:aging')} />
+      </Field>
+      <Field label="Échelle graphique">
+        <input type="checkbox" checked={decor.scaleBar} onChange={(e) => up({ scaleBar: e.target.checked })} />
+      </Field>
+      <Field label="Légende des lieux">
+        <input type="checkbox" checked={decor.legend} onChange={(e) => up({ legend: e.target.checked })} />
+      </Field>
+      <Field label="Lignes de côte">
+        <input type="checkbox" checked={decor.coastEcho} onChange={(e) => up({ coastEcho: e.target.checked })} />
+      </Field>
+      <p className="hint">La légende liste les villes, châteaux et autres lieux posés sur la carte. L'échelle suit la distance d'une case.</p>
     </div>
   );
 }

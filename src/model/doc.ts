@@ -1,4 +1,4 @@
-import { DOC_VERSION, type Layer, type LayerKind, type Level, type MapDoc } from './types';
+import { DOC_VERSION, type Layer, type LayerKind, type Level, type MapDecor, type MapDoc } from './types';
 
 let counter = 0;
 export function uid(prefix = ''): string {
@@ -119,3 +119,8 @@ export function normalizeDoc(raw: unknown): MapDoc {
     updatedAt: d.updatedAt ?? Date.now(),
   };
 }
+
+/** Habillage par défaut d'une nouvelle carte de région */
+export const REGION_DECOR: MapDecor = { frame: 'ornate', aging: 0.45, scaleBar: true, legend: true, coastEcho: true };
+/** Aucun habillage */
+export const NO_DECOR: MapDecor = { frame: 'none', aging: 0, scaleBar: false, legend: false, coastEcho: false };

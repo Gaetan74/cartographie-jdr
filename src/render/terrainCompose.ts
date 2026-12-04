@@ -174,7 +174,32 @@ function layerTouches(layer: TerrainData['layers'][number], R: CellRect): boolea
  * lavis d'aquarelle. Le bruit et les motifs suivent les coordonnées de la
  * carte : des zones voisines se raccordent sans couture.
  */
-export function drawTerrainRegion(ctx: CanvasRenderingContext2D, terrain: TerrainData, mapW: number, mapH: number, ppc: number, region: CellRect) {
+export interface TerrainOptions {
+  /** Lignes d'écho parallèles aux côtes, dans l'eau (cartes de région) */
+  echo?: boolean;
+}
+
+/** Trait d'épaisseur régulière le long de la courbe de niveau `level` d'un champ */
+function contourOf(f: Float32Array, w: number, h: number, level: number, halfPx: number, out: ImageData) {
+  const d = out.data;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const k = y * w + x;
+      const r = f[k];
+      let v = 0;
+      if (Math.abs(r - level) < 0.12) {
+        const gx = (f[x < w - 1 ? k + 1 : k] - f[x > 0 ? k - 1 : k]) / 2;
+        const gy = (f[y < h - 1 ? k + w : k] - f[y > 0 ? k - w : k]) / 2;
+        const grad = Math.hypot(gx, gy) + 1e-5;
+        v = Math.max(0, Math.min(1, 1.5 - Math.abs(r - level) / grad / halfPx));
+      }
+      d[k * 4] = d[k * 4 + 1] = d[k * 4 + 2] = 255;
+      d[k * 4 + 3] = v * 255;
+    }
+  }
+}
+
+export function drawTerrainRegion(ctx: CanvasRenderingContext2D, terrain: TerrainData, mapW: number, mapH: number, ppc: number, region: CellRect, opts: TerrainOptions = {}) {
   const R = region;
   const pxW = (R.x1 - R.x0) * ppc;
   const pxH = (R.y1 - R.y0) * ppc;
@@ -290,7 +315,8 @@ export function drawTerrainRegion(ctx: CanvasRenderingContext2D, terrain: Terrai
       const ew = (E.x1 - E.x0) * TERRAIN_SUBDIV;
       const eh = (E.y1 - E.y0) * TERRAIN_SUBDIV;
       const src = canvas(ew, eh);
-      src.getContext('2d')!.putImageData(regionMask(layer, E.x0 * TERRAIN_SUBDIV, E.y0 * TERRAIN_SUBDIV, ew, eh), 0, 0);
+      const srcMask = regionMask(layer, E.x0 * TERRAIN_SUBDIV, E.y0 * TERRAIN_SUBDIV, ew, eh);
+      src.getContext('2d')!.putImageData(srcMask, 0, 0);
       const tw = (E.x1 - E.x0) * 2;
       const th = (E.y1 - E.y0) * 2;
       const tiny = canvas(tw, th);
@@ -310,6 +336,43 @@ export function drawTerrainRegion(ctx: CanvasRenderingContext2D, terrain: Terrai
       // écume claire juste à l'intérieur, puis le trait d'encre de la berge
       paint(solid('#f2fbf8'), contour(0.66, 1.3), 'source-over', 0.55);
       paint(solid('#2b2620'), contour(0.5, 0.9), 'source-over', 0.8);
+      if (opts.echo) {
+        // lignes d'écho : courbes de niveau d'un masque très lissé, de plus en plus pâles vers le large
+        const blurredE = boxBlur(srcMask.data, ew, eh, 5);
+        const small2 = canvas(ew, eh);
+        const s2 = small2.getContext('2d')!;
+        const im = s2.createImageData(ew, eh);
+        for (let k = 0; k < blurredE.length; k++) {
+          im.data[k * 4] = im.data[k * 4 + 1] = im.data[k * 4 + 2] = 255;
+          im.data[k * 4 + 3] = blurredE[k];
+        }
+        s2.putImageData(im, 0, 0);
+        const EP = 16;
+        const fw = (E.x1 - E.x0) * EP;
+        const fh = (E.y1 - E.y0) * EP;
+        const big = canvas(fw, fh);
+        const bctx = big.getContext('2d', { willReadFrequently: true })!;
+        bctx.imageSmoothingEnabled = true;
+        bctx.imageSmoothingQuality = 'high';
+        bctx.drawImage(small2, 0, 0, fw, fh);
+        const bi = bctx.getImageData(0, 0, fw, fh);
+        const field = new Float32Array(fw * fh);
+        const ex = E.x0 * EP;
+        const ey = E.y0 * EP;
+        for (let y = 0; y < fh; y++) {
+          for (let x = 0; x < fw; x++) {
+            const k = y * fw + x;
+            // léger tremblé de la plume
+            field[k] = bi.data[k * 4 + 3] / 255 + (edgeNoise((x + ex) * 0.5, (y + ey) * 0.5) - 0.5) * 0.035;
+          }
+        }
+        const lines = layer.textureId === 'ocean' ? [[0.6, 0.55], [0.7, 0.4], [0.8, 0.26]] : [[0.62, 0.45], [0.74, 0.28]];
+        for (const [lv, a] of lines) {
+          contourOf(field, fw, fh, lv, 0.9, bi);
+          bctx.putImageData(bi, 0, 0);
+          paint(solid('#24485e'), big, 'source-over', a, E);
+        }
+      }
     }
   }
 
@@ -327,8 +390,8 @@ export function drawTerrainRegion(ctx: CanvasRenderingContext2D, terrain: Terrai
 }
 
 /** Terrain complet d'un niveau dans un nouveau canvas (export) */
-export function composeTerrain(terrain: TerrainData, mapW: number, mapH: number, ppc: number): HTMLCanvasElement {
+export function composeTerrain(terrain: TerrainData, mapW: number, mapH: number, ppc: number, opts: TerrainOptions = {}): HTMLCanvasElement {
   const c = canvas(mapW * ppc, mapH * ppc);
-  drawTerrainRegion(c.getContext('2d')!, terrain, mapW, mapH, ppc, { x0: 0, y0: 0, x1: mapW, y1: mapH });
+  drawTerrainRegion(c.getContext('2d')!, terrain, mapW, mapH, ppc, { x0: 0, y0: 0, x1: mapW, y1: mapH }, opts);
   return c;
 }

@@ -311,7 +311,7 @@ function createPathTool(): Tool {
     // rivière et route sous les objets ; un sentier aussi
     const layer = targetLayer(level(), ['terrain', 'floor']);
     if (!layer) return;
-    const { pathKind, pathWidth } = st();
+    const { pathKind, pathWidth, borderColor } = st();
     const id = uid('pa');
     st().edit((lv) => {
       lv.paths.push({
@@ -320,6 +320,7 @@ function createPathTool(): Tool {
         points: simple.map((p) => ({ x: Math.round(p.x * 100) / 100, y: Math.round(p.y * 100) / 100 })),
         kind: pathKind,
         width: pathWidth[pathKind],
+        ...(pathKind === 'border' ? { color: borderColor } : {}),
       });
     });
   };

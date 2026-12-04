@@ -85,11 +85,11 @@ export interface Cliff {
   style: CliffStyle;
 }
 
-export type PathKind = 'river' | 'road' | 'trail';
+export type PathKind = 'river' | 'royal' | 'road' | 'trail' | 'searoute' | 'border';
 
 /**
  * Tracé à main levée : rivière (s'élargit vers l'aval, c.-à-d. vers la fin
- * du tracé), route ou sentier.
+ * du tracé), route royale, route, sentier, route maritime ou frontière.
  */
 export interface MapPath {
   id: string;
@@ -98,6 +98,8 @@ export interface MapPath {
   kind: PathKind;
   /** Largeur en cases (à l'embouchure pour une rivière) */
   width: number;
+  /** Couleur (frontières) */
+  color?: string;
 }
 
 export type LabelStyle = 'realm' | 'place' | 'water';
@@ -182,6 +184,19 @@ export interface Level {
   ambientLight: number;
 }
 
+export type FrameStyle = 'none' | 'simple' | 'ornate';
+
+/** Habillage d'une carte de région : cadre, parchemin vieilli, échelle, légende */
+export interface MapDecor {
+  frame: FrameStyle;
+  /** Vieillissement du parchemin, 0 – 1 */
+  aging: number;
+  scaleBar: boolean;
+  legend: boolean;
+  /** Lignes d'écho le long des côtes, dans l'eau */
+  coastEcho: boolean;
+}
+
 export interface MapDoc {
   version: number;
   id: string;
@@ -190,6 +205,8 @@ export interface MapDoc {
   width: number;
   height: number;
   grid: GridSettings;
+  /** Absent = aucun habillage (cartes de combat) */
+  decor?: MapDecor;
   levels: Level[];
   createdAt: number;
   updatedAt: number;

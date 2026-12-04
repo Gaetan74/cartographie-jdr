@@ -58,7 +58,7 @@ export async function exportLevelImage(
   const terrainLayer = level.layers.find((l) => l.kind === 'terrain');
   const terrainVisible = !!terrainLayer && terrainLayer.visible && (opts.mode === 'gm' || terrainLayer.playerVisible);
   if (terrainVisible) {
-    ctx.drawImage(composeTerrain(level.terrain, doc.width, doc.height, opts.ppc), 0, 0);
+    ctx.drawImage(composeTerrain(level.terrain, doc.width, doc.height, opts.ppc, { echo: !!doc.decor?.coastEcho }), 0, 0);
   } else {
     ctx.fillStyle = '#2a2d33';
     ctx.fillRect(0, 0, width, height);

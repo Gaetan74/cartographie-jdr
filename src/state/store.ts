@@ -56,6 +56,8 @@ export interface EditorState {
   cliffStyle: CliffStyle;
   pathKind: PathKind;
   pathWidth: Record<PathKind, number>;
+  /** Couleur des nouvelles frontières */
+  borderColor: string;
   scatter: ScatterSettings;
   labelStyle: LabelStyle;
   labelSize: number;
@@ -118,7 +120,8 @@ export const useEditor = create<EditorState>()((set, get) => ({
   cliffHeight: 0.6,
   cliffStyle: 'earth',
   pathKind: 'river',
-  pathWidth: { river: 0.9, road: 0.6, trail: 0.08 },
+  pathWidth: { river: 0.9, royal: 0.4, road: 0.6, trail: 0.08, searoute: 0.06, border: 0.6 },
+  borderColor: '#b03a2e',
   scatter: { setId: 'feuillus', radius: 2.5, density: 0.8, scale: 1, erase: false },
   labelStyle: 'place',
   labelSize: 1,

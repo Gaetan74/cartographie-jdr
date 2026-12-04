@@ -1319,11 +1319,11 @@ ${shine('M22 22 H78', '#ffe2b8')}`,
 ${[[30, 66], [62, 60], [44, 80]].map(([x, y]) => `<path d="M${x - 8} ${y} q2 -16 -4 -26 M${x} ${y} q0 -20 2 -32 M${x + 8} ${y} q-1 -14 6 -24" fill="none" stroke="#4f6b30" stroke-width="3"/><ellipse cx="${x + 2}" cy="${y - 30}" rx="3" ry="6" fill="#8a5a32" stroke-width="1.5"/>`).join('')}`,
   },
   {
-    id: 'r-village', name: 'Village', category: 'region', tags: ['village', 'hameau', 'maisons', 'région'], w: 1, h: 1,
+    id: 'r-village', name: 'Village', category: 'region', tags: ['village', 'hameau', 'maisons', 'lieu', 'région'], w: 1, h: 1,
     body: [[30, 50, 1], [62, 42, 0.9], [50, 72, 1.05]].map(([x, y, k]) => house(x, y, k)).join(''),
   },
   {
-    id: 'r-ville', name: 'Ville', category: 'region', tags: ['ville', 'cité', 'remparts', 'région'], w: 2, h: 2,
+    id: 'r-ville', name: 'Ville', category: 'region', tags: ['ville', 'cité', 'remparts', 'lieu', 'région'], w: 2, h: 2,
     body: `<ellipse cx="104" cy="112" rx="88" ry="78" fill="#141226" fill-opacity="0.3" stroke="none" filter="url(#sh)"/>
 <ellipse cx="100" cy="108" rx="84" ry="72" fill="#d8c9a6" stroke-width="${SW}"/>
 <ellipse cx="100" cy="108" rx="84" ry="72" fill="none" stroke="#8a847c" stroke-width="10"/>
@@ -1333,7 +1333,7 @@ ${tower(100, 104, 1.5)}
 ${[[16, 108], [184, 108], [100, 36], [100, 180]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="9" fill="#b7b2aa" stroke-width="3"/>`).join('')}`,
   },
   {
-    id: 'r-chateau', name: 'Château', category: 'region', tags: ['château', 'forteresse', 'seigneur', 'région'], w: 2, h: 2,
+    id: 'r-chateau', name: 'Château', category: 'region', tags: ['château', 'forteresse', 'seigneur', 'lieu', 'région'], w: 2, h: 2,
     body: `<ellipse cx="104" cy="170" rx="84" ry="18" fill="#141226" fill-opacity="0.35" stroke="none" filter="url(#sh)"/>
 <rect x="36" y="96" width="128" height="72" fill="url(#stone)" stroke-width="${SW}"/>
 ${crenels(36, 96, 128)}
@@ -1345,11 +1345,11 @@ ${tower(36, 96, 1.25)}${tower(164, 96, 1.25)}
 <path d="M44 120 h112 M44 146 h112" stroke-width="1.6" stroke-opacity="0.5"/>`,
   },
   {
-    id: 'r-tour', name: 'Tour', category: 'region', tags: ['tour', 'mage', 'guet', 'région'], w: 1, h: 1,
+    id: 'r-tour', name: 'Tour', category: 'region', tags: ['tour', 'mage', 'guet', 'lieu', 'région'], w: 1, h: 1,
     body: `<ellipse cx="54" cy="88" rx="22" ry="7" fill="#141226" fill-opacity="0.35" stroke="none" filter="url(#sh)"/>${tower(50, 90, 1.55)}`,
   },
   {
-    id: 'r-ruines', name: 'Ruines', category: 'region', tags: ['ruines', 'vestiges', 'ancien', 'région'], w: 1, h: 1,
+    id: 'r-ruines', name: 'Ruines', category: 'region', tags: ['ruines', 'vestiges', 'ancien', 'lieu', 'région'], w: 1, h: 1,
     body: `<ellipse cx="52" cy="82" rx="40" ry="9" fill="#141226" fill-opacity="0.3" stroke="none" filter="url(#sh)"/>
 <path d="M14 84 V52 l8 -6 l6 8 V84 z" fill="url(#stone)" stroke-width="3.5"/>
 <path d="M36 84 V34 l7 -6 l5 10 l6 -4 V84 z" fill="url(#stone)" stroke-width="3.5"/>
@@ -1359,7 +1359,7 @@ ${tower(36, 96, 1.25)}${tower(164, 96, 1.25)}
 <path d="M30 84 l6 -4 l5 4 z M80 84 l4 -6 l6 6 z" fill="#b7b2aa" stroke-width="2"/>`,
   },
   {
-    id: 'r-grotte', name: 'Grotte', category: 'region', tags: ['grotte', 'caverne', 'antre', 'donjon', 'région'], w: 1, h: 1,
+    id: 'r-grotte', name: 'Grotte', category: 'region', tags: ['grotte', 'caverne', 'antre', 'donjon', 'lieu', 'région'], w: 1, h: 1,
     body: `<ellipse cx="54" cy="84" rx="42" ry="9" fill="#141226" fill-opacity="0.35" stroke="none" filter="url(#sh)"/>
 <path d="M8 84 L22 44 L46 24 L70 34 L92 84 Z" fill="#b4ab9e" stroke-width="${SW}"/>
 <path d="M46 24 L52 52 L92 84 Z" fill="#8a8178" stroke="none"/>
@@ -1368,7 +1368,7 @@ ${tower(36, 96, 1.25)}${tower(164, 96, 1.25)}
 <path d="M60 40 l10 8 M74 56 l8 10 M64 50 l6 10" stroke-width="1.8"/>`,
   },
   {
-    id: 'r-port', name: 'Port', category: 'region', tags: ['port', 'quai', 'mer', 'bateau', 'région'], w: 2, h: 2,
+    id: 'r-port', name: 'Port', category: 'region', tags: ['port', 'quai', 'mer', 'bateau', 'lieu', 'région'], w: 2, h: 2,
     body: `<path d="M0 140 C50 128 150 132 200 120 V200 H0 Z" fill="#8fcac6" stroke="none"/>
 <path d="M0 140 C50 128 150 132 200 120" fill="none" stroke-width="3.5"/>
 <path d="M30 168 q10 -5 20 0 M120 176 q10 -5 20 0 M150 152 q8 -4 16 0" fill="none" stroke="#eefaf8" stroke-width="2.5"/>
@@ -1377,13 +1377,13 @@ ${[[40, 96, 1.2], [76, 84, 1.3], [118, 92, 1.25], [156, 82, 1.1], [58, 118, 1.1]
 ${ship(160, 168, 0.75)}`,
   },
   {
-    id: 'r-camp', name: 'Campement', category: 'region', tags: ['camp', 'tentes', 'bivouac', 'armée', 'région'], w: 1, h: 1,
+    id: 'r-camp', name: 'Campement', category: 'region', tags: ['camp', 'tentes', 'bivouac', 'armée', 'lieu', 'région'], w: 1, h: 1,
     body: `<ellipse cx="52" cy="80" rx="40" ry="10" fill="#141226" fill-opacity="0.3" stroke="none" filter="url(#sh)"/>
 ${[[30, 62, '#c9b27a'], [68, 56, '#b5523f'], [52, 80, '#c9b27a']].map(([x, y, c]) => `<path d="M${(x as number) - 16} ${y} L${x} ${(y as number) - 24} L${(x as number) + 16} ${y} Z" fill="${c}" stroke-width="3"/><path d="M${x} ${(y as number) - 24} V${y} M${x} ${(y as number) - 24} l-4 -6" stroke-width="2"/>`).join('')}
 <circle cx="80" cy="82" r="6" fill="url(#fire)" stroke-width="2"/>`,
   },
   {
-    id: 'r-temple', name: 'Temple', category: 'region', tags: ['temple', 'sanctuaire', 'ancien', 'région'], w: 1, h: 1,
+    id: 'r-temple', name: 'Temple', category: 'region', tags: ['temple', 'sanctuaire', 'ancien', 'lieu', 'région'], w: 1, h: 1,
     body: `<ellipse cx="54" cy="84" rx="40" ry="8" fill="#141226" fill-opacity="0.3" stroke="none" filter="url(#sh)"/>
 <path d="M14 40 L50 16 L86 40 Z" fill="#d9d4cb" stroke-width="3.5"/>
 <rect x="16" y="40" width="68" height="8" fill="#c6c1b8" stroke-width="3"/>
@@ -1427,6 +1427,221 @@ ${Array.from({ length: 10 }, (_, i) => { const y = 118 + i * 14; const x = 182 +
       o += `<text x="150" y="38" text-anchor="middle" font-family="Georgia, serif" font-size="28" font-weight="bold" fill="#4a2a1c" stroke="none">N</text>`;
       return o;
     })(),
+  },
+  // ─── Région : mer et côtes ───
+  {
+    id: 'r-vagues', name: 'Vagues', category: 'region', tags: ['vagues', 'mer', 'océan', 'houle', 'région'], w: 1, h: 1,
+    body: [[18, 40], [52, 62], [30, 82]].map(([x, y]) => `<path d="M${x} ${y} q8 -14 18 -8 q8 5 2 10 q-4 2 -6 -2 M${x + 20} ${y - 2} q8 -8 16 -2" fill="none" stroke="#24485e" stroke-width="3"/><path d="M${x - 4} ${y + 4} q20 6 44 -2" fill="none" stroke="#24485e" stroke-width="2" stroke-opacity="0.6"/>`).join(''),
+  },
+  {
+    id: 'r-recifs', name: 'Récifs', category: 'region', tags: ['récifs', 'écueils', 'rochers', 'mer', 'région'], w: 1, h: 1,
+    body: `${[[28, 44, 12], [58, 58, 15], [40, 74, 9], [74, 34, 8]].map(([x, y, r]) => `<ellipse cx="${x}" cy="${y + r * 0.3}" rx="${r * 1.6}" ry="${r * 0.6}" fill="none" stroke="#f2fbf8" stroke-width="3" stroke-opacity="0.9"/><path d="M${x - r} ${y + r * 0.3} L${x - r * 0.4} ${y - r * 0.8} L${x + r * 0.3} ${y - r * 0.5} L${x + r} ${y + r * 0.3} Z" fill="#8a8178" stroke-width="2.5"/><path d="M${x - r * 0.4} ${y - r * 0.8} L${x} ${y + r * 0.3}" stroke-width="1.5" stroke-opacity="0.7"/>`).join('')}`,
+  },
+  {
+    id: 'r-phare', name: 'Phare', category: 'region', tags: ['phare', 'côte', 'mer', 'lumière', 'lieu', 'région'], w: 1, h: 1,
+    body: `<ellipse cx="54" cy="90" rx="30" ry="6" fill="#141226" fill-opacity="0.35" stroke="none" filter="url(#sh)"/>
+<path d="M22 90 L30 80 L72 80 L80 90 Z" fill="#8a8178" stroke-width="3"/>
+<path d="M38 80 L42 30 L58 30 L62 80 Z" fill="#f1ebe0" stroke-width="3.5"/>
+<path d="M40 62 L60 62 L61 70 L39 70 Z M41 44 L59 44 L60 52 L40 52 Z" fill="#b5523f" stroke="none"/>
+<path d="M38 80 L42 30 L58 30 L62 80 Z" fill="none" stroke-width="3.5"/>
+<rect x="40" y="18" width="20" height="12" fill="#f8d36a" stroke-width="3"/><path d="M37 18 L50 8 L63 18 Z" fill="#4e5a7a" stroke-width="3"/>
+<path d="M62 22 L92 12 M62 26 L94 28 M38 22 L8 12 M38 26 L6 28" stroke="#e0a830" stroke-width="2" stroke-opacity="0.8"/>`,
+  },
+  {
+    id: 'r-baleine', name: 'Baleine', category: 'region', tags: ['baleine', 'mer', 'monstre', 'décor', 'région'], w: 2, h: 1,
+    body: `<path d="M20 70 C30 40 90 30 140 44 C160 50 170 60 176 58 L190 40 L186 62 L196 76 L176 70 C150 80 60 86 20 70 Z" fill="#6f8aa0" stroke-width="${SW}"/>
+<path d="M30 72 C70 84 140 80 172 70" fill="none" stroke="#e9e2cf" stroke-width="7" stroke-opacity="0.8"/>
+<circle cx="44" cy="58" r="3" fill="${INK}" stroke="none"/><path d="M28 66 q10 4 22 2" fill="none" stroke-width="2"/>
+<path d="M64 38 q-6 -16 -16 -22 M64 38 q2 -18 10 -26 M64 38 q6 -14 18 -16" fill="none" stroke="#5e8ea6" stroke-width="2.5"/>
+<path d="M70 48 q14 -4 26 0 M100 46 q14 -2 24 2" fill="none" stroke-width="1.6" stroke-opacity="0.6"/>
+<path d="M8 84 q12 -6 24 0 q12 6 24 0 M140 88 q12 -6 24 0" fill="none" stroke="#24485e" stroke-width="2.5"/>`,
+  },
+  {
+    id: 'r-serpent-mer', name: 'Serpent de mer', category: 'region', tags: ['serpent de mer', 'monstre', 'mer', 'décor', 'région'], w: 3, h: 2,
+    body: (() => {
+      const hump = (x: number, r: number) => `<path d="M${x - r} 140 C${x - r} ${140 - r * 1.6} ${x + r} ${140 - r * 1.6} ${x + r} 140" fill="#4f8a6a" stroke-width="${SW}"/><path d="M${x - r * 0.5} ${140 - r * 0.9} l6 -8 l4 8 M${x + r * 0.1} ${140 - r * 1.15} l6 -8 l4 8" fill="#c9b27a" stroke-width="2"/><path d="M${x - r - 6} 142 q${r + 6} 8 ${r * 2 + 12} 0" fill="none" stroke="#24485e" stroke-width="2.5"/>`;
+      return `${hump(150, 26)}${hump(220, 20)}<path d="M246 140 q14 -18 30 -8" fill="none" stroke="#4f8a6a" stroke-width="9"/><path d="M246 140 q14 -18 30 -8" fill="none" stroke-width="2"/>
+<path d="M60 140 C60 90 70 50 96 40 C120 30 138 46 128 60 C120 70 104 62 100 74 C96 90 100 120 104 140 Z" fill="#4f8a6a" stroke-width="${SW}"/>
+<path d="M96 40 C84 30 70 34 62 44 L80 52 Z" fill="#4f8a6a" stroke-width="3.5"/>
+<path d="M62 44 L48 46 L60 52 L46 58 L66 56" fill="#c4453a" stroke-width="2.5"/>
+<circle cx="88" cy="42" r="4" fill="#f8d36a" stroke-width="2"/>
+<path d="M100 36 l6 -14 l6 12 M112 40 l10 -12 l2 14" fill="#c9b27a" stroke-width="2.5"/>
+<path d="M74 80 q14 4 24 -2 M72 100 q14 4 26 -2 M74 120 q14 4 26 -2" fill="none" stroke="#e1d9a8" stroke-width="2.5"/>
+<path d="M40 146 q20 -8 40 0 q20 8 40 0" fill="none" stroke="#24485e" stroke-width="2.5"/>`;
+    })(),
+  },
+  {
+    id: 'r-kraken', name: 'Kraken', category: 'region', tags: ['kraken', 'pieuvre', 'monstre', 'mer', 'décor', 'région'], w: 2, h: 2,
+    body: (() => {
+      const tent = (x: number, h: number, curl: number) => `<path d="M${x - 9} 160 C${x - 12} ${160 - h * 0.5} ${x + curl} ${160 - h * 0.8} ${x + curl * 0.6} ${160 - h} C${x + curl * 1.2} ${160 - h - 10} ${x + curl * 1.6} ${160 - h + 4} ${x + curl * 1.1} ${160 - h + 8} C${x + curl * 0.4} ${160 - h * 0.7} ${x + 10} ${160 - h * 0.4} ${x + 9} 160 Z" fill="#9a4a62" stroke-width="3.5"/>${[0.3, 0.5, 0.7].map((t) => `<circle cx="${(x + curl * t * 0.4).toFixed(1)}" cy="${(160 - h * t).toFixed(1)}" r="2.6" fill="#e8c2b8" stroke-width="1.2"/>`).join('')}`;
+      return `${tent(40, 90, -18)}${tent(70, 120, 16)}${tent(130, 130, -16)}${tent(162, 84, 18)}
+<path d="M86 160 C84 110 116 110 114 160 Z" fill="#9a4a62" stroke-width="${SW}"/><circle cx="94" cy="134" r="4" fill="#f8d36a" stroke-width="1.8"/><circle cx="108" cy="134" r="4" fill="#f8d36a" stroke-width="1.8"/>
+<path d="M20 162 q20 -8 40 0 q20 8 40 0 q20 -8 40 0 q20 8 40 0" fill="none" stroke="#24485e" stroke-width="3"/>
+<path d="M30 176 q14 -6 28 0 M120 178 q14 -6 28 0" fill="none" stroke="#24485e" stroke-width="2" stroke-opacity="0.6"/>`;
+    })(),
+  },
+  {
+    id: 'r-tete-vent', name: 'Tête de vent', category: 'region', tags: ['vent', 'tête de vent', 'souffle', 'décor', 'région'], w: 2, h: 2,
+    body: `<path d="M60 70 C40 50 60 24 84 34 C92 14 124 16 130 38 C152 34 166 56 152 72 C168 86 156 112 134 108 C130 130 98 136 88 118 C66 130 42 112 54 94 C36 90 40 72 60 70 Z" fill="#f4ead2" stroke-width="${SW}"/>
+<path d="M66 84 C64 64 80 52 100 54 C122 56 132 74 126 92 C120 110 96 116 82 106" fill="#f1d8bd" stroke-width="3"/>
+<path d="M84 74 q6 -6 12 0 M108 72 q6 -6 12 0" fill="none" stroke-width="2.5"/><circle cx="90" cy="78" r="2.5" fill="${INK}" stroke="none"/><circle cx="114" cy="76" r="2.5" fill="${INK}" stroke="none"/>
+<circle cx="80" cy="92" r="7" fill="#e8a59a" fill-opacity="0.7" stroke="none"/><circle cx="122" cy="90" r="7" fill="#e8a59a" fill-opacity="0.7" stroke="none"/>
+<path d="M100 82 q4 6 0 10" fill="none" stroke-width="2"/><ellipse cx="102" cy="100" rx="5" ry="4" fill="#8c3a31" stroke-width="2"/>
+<path d="M110 100 C140 104 164 110 194 104 M108 106 C140 118 160 130 190 132 M106 96 C134 90 160 80 186 82" fill="none" stroke-width="2.2" stroke-dasharray="14 6"/>`,
+  },
+  // ─── Région : politique ───
+  ...([
+    ['Chevron', '#2f5f9e', `<path d="M24 74 L50 44 L76 74 L76 60 L50 30 L24 60 Z" fill="#e0b040" stroke-width="2.5"/>`],
+    ['Croix', '#b03a2e', `<path d="M44 22 H56 V48 H78 V60 H56 V92 H44 V60 H22 V48 H44 Z" fill="#f1ebe0" stroke-width="2.5"/>`],
+    ['Tour', '#3f7d3a', `<path d="M38 76 V44 H34 V34 H40 V38 H46 V34 H54 V38 H60 V34 H66 V44 H62 V76 Z" fill="#e0b040" stroke-width="2.5"/><path d="M46 76 V64 a4 4 0 0 1 8 0 V76 Z" fill="#3f7d3a" stroke-width="2"/>`],
+    ['Étoile', '#6d3f8f', `<path d="M50 28 L56 46 L75 46 L60 57 L66 76 L50 64 L34 76 L40 57 L25 46 L44 46 Z" fill="#f1ebe0" stroke-width="2.5"/>`],
+  ] as const).map(([n, c, charge], i) => ({
+    id: `r-blason-${i + 1}`, name: `Blason ${n.toLowerCase()}`, category: 'region' as const, tags: ['blason', 'armoiries', 'royaume', 'héraldique', 'décor', 'région'], w: 1, h: 1,
+    body: `<path d="M16 12 H84 V50 C84 74 66 88 50 96 C34 88 16 74 16 50 Z" fill="${c}" stroke-width="${SW}"/>${charge}
+<path d="M22 18 H78 V50 C78 70 64 82 50 89" fill="none" stroke="#fff" stroke-width="2" stroke-opacity="0.35"/>
+<path d="M16 12 H84 V50 C84 74 66 88 50 96 C34 88 16 74 16 50 Z" fill="none" stroke-width="${SW}"/>`,
+  })),
+  {
+    id: 'r-etendard', name: 'Étendard', category: 'region', tags: ['étendard', 'drapeau', 'bannière', 'royaume', 'région'], w: 1, h: 1,
+    body: `<ellipse cx="32" cy="92" rx="12" ry="4" fill="#141226" fill-opacity="0.35" stroke="none" filter="url(#sh)"/>
+<path d="M30 92 V10" stroke="#6b4a2a" stroke-width="5"/><path d="M30 92 V10" stroke-width="1.5"/><circle cx="30" cy="9" r="4" fill="#e0b040" stroke-width="2"/>
+<path d="M32 14 C50 8 64 22 86 14 L78 32 L88 48 C66 56 52 42 32 48 Z" fill="#b03a2e" stroke-width="3.5"/>
+<path d="M50 24 L54 32 L62 32 L56 37 L58 45 L50 40 L42 45 L44 37 L38 32 L46 32 Z" fill="#e0b040" stroke-width="1.5"/>`,
+  },
+  {
+    id: 'r-bataille', name: 'Champ de bataille', category: 'region', tags: ['bataille', 'épées', 'guerre', 'combat', 'lieu', 'région'], w: 1, h: 1,
+    body: `${[[-1, 0], [1, 0]].map(([s]) => `<g transform="rotate(${s * 40} 50 54)"><path d="M47 14 L50 8 L53 14 V66 H47 Z" fill="url(#metal)" stroke-width="2.5"/><path d="M36 66 H64" stroke-width="5"/><path d="M36 66 H64" stroke="#c9a24a" stroke-width="2.5"/><rect x="46" y="68" width="8" height="16" fill="#6b4a2a" stroke-width="2"/><circle cx="50" cy="88" r="4" fill="#c9a24a" stroke-width="2"/></g>`).join('')}
+<path d="M22 92 l6 -4 l4 4 M70 94 l6 -5 l5 5" fill="none" stroke="#8c3a31" stroke-width="2"/>`,
+  },
+  // ─── Région : terrain ───
+  {
+    id: 'r-pont', name: 'Pont (région)', category: 'region', tags: ['pont', 'rivière', 'arche', 'région'], w: 1, h: 1,
+    body: `<path d="M6 54 H94 V70 H82 C80 58 66 54 62 66 L60 70 H40 L38 66 C34 54 20 58 18 70 H6 Z" fill="url(#stone)" stroke-width="3.5"/>
+<path d="M6 54 H94" stroke-width="4"/><path d="M6 48 H94 M14 48 V54 M30 48 V54 M46 48 V54 M62 48 V54 M78 48 V54" stroke-width="2"/>
+<path d="M4 80 q12 -6 24 0 q12 6 24 0 q12 -6 24 0 q12 6 24 0" fill="none" stroke="#24485e" stroke-width="2.5"/>`,
+  },
+  {
+    id: 'r-gue', name: 'Gué', category: 'region', tags: ['gué', 'rivière', 'passage', 'pierres', 'région'], w: 1, h: 1,
+    body: `${[[22, 30], [38, 42], [52, 54], [66, 64], [80, 74]].map(([x, y], i) => `<ellipse cx="${x}" cy="${y}" rx="${8 - (i % 2)}" ry="6" fill="#b4ab9e" stroke-width="2.5"/><path d="M${x - 10} ${y + 7} q10 4 20 0" fill="none" stroke="#f2fbf8" stroke-width="2"/>`).join('')}`,
+  },
+  {
+    id: 'r-cascade', name: 'Cascade', category: 'region', tags: ['cascade', 'chute', 'rivière', 'falaise', 'région'], w: 1, h: 1,
+    body: `<path d="M6 36 L30 24 L70 24 L94 36 L94 60 L6 60 Z" fill="#a8988c" stroke-width="3.5"/>
+<path d="M6 36 L30 24 L70 24 L94 36" fill="none" stroke-width="3.5"/>
+<path d="M36 24 C36 40 34 56 32 80 L68 80 C66 56 64 40 64 24 Z" fill="#8fcac6" stroke-width="3"/>
+<path d="M42 30 V70 M50 28 V76 M58 30 V72" stroke="#eefaf8" stroke-width="2.5"/>
+<ellipse cx="50" cy="82" rx="26" ry="8" fill="#eefaf8" stroke="#24485e" stroke-width="2"/><path d="M16 46 l8 6 M78 44 l8 8" stroke-width="1.8"/>`,
+  },
+  ...[1, 2].map((v) => ({
+    id: `r-dunes-${v}`, name: `Dunes ${v}`, category: 'region' as const, tags: ['dunes', 'désert', 'sable', 'région'], w: 2, h: 1,
+    body: (() => {
+      const r = rand(700 + v);
+      let o = '';
+      for (let i = 0; i < 2; i++) {
+        const x = 30 + i * 80 + r() * 20;
+        const y = 50 + i * 20 * (v === 1 ? 1 : -0.5) + r() * 10;
+        o += `<path d="M${x - 30} ${y + 16} Q${x} ${y - 26} ${x + 40} ${y + 12} Z" fill="#e8cf8f" stroke="none"/><path d="M${x} ${y - 6} Q${x + 18} ${y} ${x + 40} ${y + 12} L${x + 6} ${y + 14} Z" fill="#c9a865" stroke="none"/>`;
+        o += `<path d="M${x - 30} ${y + 16} Q${x} ${y - 26} ${x + 40} ${y + 12}" fill="none" stroke-width="3"/><path d="M${x} ${y - 6} Q${x + 6} ${y + 6} ${x + 6} ${y + 14}" fill="none" stroke-width="1.8"/>`;
+        for (let k = 0; k < 4; k++) o += `<path d="M${x + 10 + k * 7} ${y + 2 + k * 2} l-4 7" stroke-width="1.4" stroke-opacity="0.6"/>`;
+      }
+      return o;
+    })(),
+  })),
+  {
+    id: 'r-oasis', name: 'Oasis', category: 'region', tags: ['oasis', 'désert', 'palmiers', 'eau', 'lieu', 'région'], w: 1, h: 1,
+    body: `<ellipse cx="52" cy="72" rx="34" ry="13" fill="#8fcac6" stroke-width="3"/><path d="M32 74 q8 -3 16 0 M58 70 q8 -3 14 0" fill="none" stroke="#eefaf8" stroke-width="2"/>
+${[[30, 66, -1], [70, 64, 1], [52, 60, 0.3]].map(([x, y, s]) => `<path d="M${x} ${y} q${4 * s} -20 ${2 * s} -38" fill="none" stroke="#8a5a32" stroke-width="4"/>${[-1, -0.4, 0.4, 1].map((a) => `<path d="M${x + 2 * s} ${y - 38} q${a * 14} -8 ${a * 22} 4 q${-a * 8} -4 ${-a * 22} -4 Z" fill="#4f7d45" stroke-width="2"/>`).join('')}`).join('')}`,
+  },
+  {
+    id: 'r-glacier', name: 'Glacier', category: 'region', tags: ['glacier', 'glace', 'neige', 'montagne', 'froid', 'région'], w: 2, h: 1,
+    body: `<path d="M8 80 L30 40 L52 52 L76 20 L104 46 L128 28 L160 54 L192 80 Z" fill="#e6f1f6" stroke-width="${SW}"/>
+<path d="M76 20 L84 60 L104 46 M128 28 L132 70 L160 54" fill="#b9d6e4" stroke-width="2.5"/>
+<path d="M40 70 l10 -8 M60 74 l12 -10 M100 72 l14 -10 M150 72 l12 -8" stroke="#6e9ab0" stroke-width="2.5"/>
+<path d="M8 80 H192" stroke-width="3"/>`,
+  },
+  {
+    id: 'r-falaises', name: 'Falaises côtières', category: 'region', tags: ['falaise', 'côte', 'mer', 'rochers', 'région'], w: 2, h: 1,
+    body: `<path d="M4 30 C40 22 80 34 120 26 C150 20 176 28 196 24 L196 70 C170 76 140 66 110 74 C80 80 40 70 4 76 Z" fill="#b4ab9e" stroke-width="${SW}"/>
+<path d="M4 30 C40 22 80 34 120 26 C150 20 176 28 196 24 L196 36 C170 40 150 32 120 38 C80 46 40 34 4 42 Z" fill="#9fb070" stroke-width="2.5"/>
+${Array.from({ length: 12 }, (_, i) => `<path d="M${12 + i * 16} ${44 + (i % 3) * 3} l${-3 + (i % 2) * 5} 22" stroke-width="1.8" stroke-opacity="0.7"/>`).join('')}
+<path d="M4 82 q14 -5 28 0 q14 5 28 0 q14 -5 28 0 q14 5 28 0 q14 -5 28 0 q14 5 28 0 q14 -5 24 0" fill="none" stroke="#f2fbf8" stroke-width="3"/>`,
+  },
+  {
+    id: 'r-champs', name: 'Champs cultivés', category: 'region', tags: ['champs', 'cultures', 'ferme', 'blé', 'campagne', 'région'], w: 1, h: 1,
+    body: `<path d="M8 40 L52 28 L60 54 L14 66 Z" fill="#e2cd7a" stroke-width="2.5"/><path d="M52 28 L92 20 L94 46 L60 54 Z" fill="#a9bf6e" stroke-width="2.5"/><path d="M14 66 L60 54 L66 84 L20 92 Z" fill="#b89a6a" stroke-width="2.5"/><path d="M60 54 L94 46 L92 78 L66 84 Z" fill="#d6c27a" stroke-width="2.5"/>
+${[0.25, 0.5, 0.75].map((t) => `<path d="M${8 + 44 * t} ${40 - 12 * t} L${14 + 46 * t} ${66 - 12 * t} M${52 + 40 * t} ${28 - 8 * t} L${60 + 34 * t} ${54 - 8 * t} M${14 + 6 * t} ${66 + 26 * t} L${60 + 6 * t} ${54 + 30 * t}" stroke-width="1.3" stroke-opacity="0.55"/>`).join('')}`,
+  },
+  {
+    id: 'r-vignes', name: 'Vignes', category: 'region', tags: ['vignes', 'vignoble', 'vin', 'campagne', 'région'], w: 1, h: 1,
+    body: `<path d="M10 24 H90 V84 H10 Z" fill="#c9b27a" fill-opacity="0.5" stroke="none"/>${[30, 46, 62, 78].map((y) => `<path d="M14 ${y} H86" stroke="#6b4a2a" stroke-width="2"/>${[20, 34, 48, 62, 76].map((x) => `<circle cx="${x}" cy="${y - 4}" r="6" fill="#5e7d3a" stroke-width="2"/><circle cx="${x + 3}" cy="${y - 1}" r="2" fill="#6d3f8f" stroke="none"/>`).join('')}`).join('')}`,
+  },
+  // ─── Région : lieux ───
+  {
+    id: 'r-moulin', name: 'Moulin', category: 'region', tags: ['moulin', 'ferme', 'campagne', 'lieu', 'région'], w: 1, h: 1,
+    body: `<ellipse cx="54" cy="90" rx="24" ry="6" fill="#141226" fill-opacity="0.35" stroke="none" filter="url(#sh)"/>
+<path d="M36 90 L40 46 L60 46 L64 90 Z" fill="#efe4cc" stroke-width="3.5"/><path d="M36 46 L50 30 L64 46 Z" fill="#b5523f" stroke-width="3"/>
+<rect x="45" y="74" width="10" height="16" fill="#5e3d22" stroke-width="2"/>
+${[45, 135, 225, 315].map((a) => `<g transform="rotate(${a} 50 42)"><path d="M50 42 V6" stroke-width="3"/><rect x="51" y="8" width="11" height="28" fill="#f4ead2" stroke-width="2"/><path d="M51 17 h11 M51 26 h11" stroke-width="1.2"/></g>`).join('')}
+<circle cx="50" cy="42" r="4" fill="#6b4a2a" stroke-width="2"/>`,
+  },
+  {
+    id: 'r-mine', name: 'Mine', category: 'region', tags: ['mine', 'filon', 'nains', 'minerai', 'lieu', 'région'], w: 1, h: 1,
+    body: `<ellipse cx="52" cy="86" rx="42" ry="8" fill="#141226" fill-opacity="0.35" stroke="none" filter="url(#sh)"/>
+<path d="M4 86 C10 50 30 26 54 24 C78 26 94 52 96 86 Z" fill="#a8988c" stroke-width="${SW}"/>
+<path d="M54 24 C78 26 94 52 96 86 L70 86 C70 60 66 40 54 24 Z" fill="#8a7c70" stroke="none"/>
+<path d="M4 86 C10 50 30 26 54 24 C78 26 94 52 96 86" fill="none" stroke-width="${SW}"/>
+<path d="M34 86 V56 H66 V86" fill="#1f1a1e" stroke-width="3"/><path d="M30 56 H70" stroke="#6b4a2a" stroke-width="7"/><path d="M30 56 H70" stroke-width="2"/><path d="M36 58 V86 M64 58 V86" stroke="#6b4a2a" stroke-width="5"/>
+<path d="M70 32 l14 14 M76 30 l-10 10" stroke-width="3"/><path d="M68 30 q8 -6 18 2" fill="none" stroke="#7c776f" stroke-width="3"/>`,
+  },
+  {
+    id: 'r-abbaye', name: 'Abbaye', category: 'region', tags: ['abbaye', 'monastère', 'église', 'chapelle', 'lieu', 'région'], w: 1, h: 1,
+    body: `<ellipse cx="54" cy="90" rx="40" ry="7" fill="#141226" fill-opacity="0.35" stroke="none" filter="url(#sh)"/>
+<rect x="12" y="56" width="56" height="32" fill="#e6dccb" stroke-width="3.5"/><path d="M8 56 L40 38 L72 56 Z" fill="#6e5a58" stroke-width="3"/>
+<rect x="64" y="34" width="22" height="54" fill="#e6dccb" stroke-width="3.5"/><path d="M60 34 L75 8 L90 34 Z" fill="#6e5a58" stroke-width="3"/>
+<path d="M75 4 V14 M71 8 H79" stroke-width="2.5"/>
+<path d="M70 52 v-6 a5 5 0 0 1 10 0 v6 Z" fill="#2b2620" stroke-width="1.5"/>
+${[22, 38, 54].map((x) => `<path d="M${x} 78 v-10 a4 4 0 0 1 8 0 v10 Z" fill="#4e5a7a" stroke-width="1.8"/>`).join('')}`,
+  },
+  {
+    id: 'r-cimetiere', name: 'Cimetière', category: 'region', tags: ['cimetière', 'tombes', 'mort', 'hanté', 'lieu', 'région'], w: 1, h: 1,
+    body: `<rect x="8" y="30" width="84" height="60" fill="#9fb070" fill-opacity="0.5" stroke="#6b4a2a" stroke-width="2.5" stroke-dasharray="6 4"/>
+${[[24, 56], [50, 50], [76, 58], [36, 80], [64, 82]].map(([x, y], i) => (i % 2 ? `<path d="M${x - 2} ${y + 8} V${y - 14} M${x - 9} ${y - 7} H${x + 5}" stroke="#d9d4cb" stroke-width="5"/><path d="M${x - 2} ${y + 8} V${y - 14} M${x - 9} ${y - 7} H${x + 5}" stroke-width="1.5"/>` : `<path d="M${x - 8} ${y + 8} V${y - 6} a8 8 0 0 1 16 0 V${y + 8} Z" fill="url(#stone)" stroke-width="2.5"/>`)).join('')}
+<path d="M70 30 q-4 -18 8 -24 q-2 10 6 14" fill="none" stroke="#4f4a44" stroke-width="2.5"/>`,
+  },
+  {
+    id: 'r-dragon', name: 'Dragon', category: 'region', tags: ['dragon', 'monstre', 'antre', 'montagne', 'décor', 'région'], w: 2, h: 2,
+    body: `<ellipse cx="104" cy="184" rx="70" ry="10" fill="#141226" fill-opacity="0.35" stroke="none" filter="url(#sh)"/>
+<path d="M30 184 L70 120 L100 132 L136 104 L176 184 Z" fill="#a8988c" stroke-width="${SW}"/><path d="M136 104 L146 150 L176 184 L120 184 Z" fill="#8a7c70" stroke="none"/><path d="M30 184 L70 120 L100 132 L136 104 L176 184" fill="none" stroke-width="${SW}"/>
+<path d="M92 118 C60 80 40 50 22 40 C46 44 54 30 56 18 C70 36 86 40 100 36 C96 60 104 80 112 96 Z" fill="#7a3a34" stroke-width="3.5"/>
+<path d="M56 18 L64 54 M22 40 L70 66 M100 36 L84 76" stroke-width="1.8" stroke-opacity="0.8"/>
+<path d="M88 122 C84 100 96 84 118 86 C134 88 140 104 132 118 C150 116 168 124 176 138 C160 132 150 136 140 140 C130 130 110 132 100 130 Z" fill="#a8463c" stroke-width="3.5"/>
+<path d="M118 86 C116 70 124 56 138 52 L156 46 L148 58 C152 60 156 64 154 70 L136 68 C130 74 126 80 124 88 Z" fill="#a8463c" stroke-width="3"/>
+<path d="M138 52 l2 -12 l6 10 M146 50 l8 -10 l0 12" fill="#e9dcb8" stroke-width="2"/><circle cx="144" cy="58" r="2.6" fill="#f8d36a" stroke-width="1.2"/>
+<path d="M156 66 q14 -2 22 6 q-8 -2 -14 4" fill="#f8b13d" stroke="#d9531e" stroke-width="2"/>
+<path d="M100 92 l6 -8 l4 8 M110 90 l6 -8 l4 8" fill="#e9dcb8" stroke-width="1.8"/>
+<path d="M100 130 l-6 14 l8 -2 M120 132 l2 14 l6 -6" fill="none" stroke-width="3"/>`,
+  },
+  // ─── Région : cartouches pour le titre ───
+  {
+    id: 'r-cartouche-parchemin', name: 'Cartouche parchemin', category: 'region', tags: ['cartouche', 'titre', 'parchemin', 'rouleau', 'décor', 'région'], w: 6, h: 2,
+    body: `<path d="M60 40 H540 C556 40 556 64 540 64 V150 C556 150 556 174 540 174 H60 C44 174 44 150 60 150 V64 C44 64 44 40 60 40 Z" fill="#f4ead2" stroke-width="${SW}"/>
+<path d="M30 36 C16 36 16 70 30 70 H70 V36 Z" fill="#e2d3ad" stroke-width="3.5"/><path d="M30 70 C42 70 44 52 34 48" fill="none" stroke-width="2.5"/>
+<path d="M570 144 C584 144 584 178 570 178 H530 V144 Z" fill="#e2d3ad" stroke-width="3.5"/><path d="M570 144 C558 144 556 162 566 166" fill="none" stroke-width="2.5"/>
+<path d="M80 60 H520 M80 156 H520" stroke-width="1.5" stroke-opacity="0.6"/>`,
+  },
+  {
+    id: 'r-cartouche-banniere', name: 'Cartouche bannière', category: 'region', tags: ['cartouche', 'titre', 'bannière', 'ruban', 'décor', 'région'], w: 6, h: 2,
+    body: `<path d="M8 80 L80 80 L80 150 L8 150 L36 115 Z" fill="#8c3a31" stroke-width="${SW}"/><path d="M592 80 L520 80 L520 150 L592 150 L564 115 Z" fill="#8c3a31" stroke-width="${SW}"/>
+<path d="M80 150 L110 166 L110 136 Z M520 150 L490 166 L490 136 Z" fill="#5e241e" stroke-width="3"/>
+<path d="M110 56 C220 40 380 40 490 56 L490 166 C380 150 220 150 110 166 Z" fill="#b03a2e" stroke-width="${SW}"/>
+<path d="M120 66 C220 52 380 52 480 66 M120 156 C220 142 380 142 480 156" fill="none" stroke="#e0b040" stroke-width="3"/>`,
+  },
+  {
+    id: 'r-cartouche-cadre', name: 'Cartouche cadre orné', category: 'region', tags: ['cartouche', 'titre', 'cadre', 'légende', 'décor', 'région'], w: 5, h: 2,
+    body: `<rect x="30" y="30" width="440" height="140" rx="12" fill="#f4ead2" stroke-width="${SW}"/>
+<rect x="42" y="42" width="416" height="116" rx="6" fill="none" stroke-width="2"/>
+${[[30, 30, 1, 1], [470, 30, -1, 1], [30, 170, 1, -1], [470, 170, -1, -1]].map(([x, y, sx, sy]) => `<path d="M${x} ${y + sy * 40} C${x - sx * 22} ${y + sy * 30} ${x - sx * 26} ${y} ${x} ${y} C${x} ${y - sy * 26} ${x + sx * 30} ${y - sy * 22} ${x + sx * 40} ${y}" fill="none" stroke-width="3.5"/><circle cx="${x - sx * 10}" cy="${y - sy * 10}" r="6" fill="#b03a2e" stroke-width="2"/>`).join('')}
+<path d="M220 30 C230 14 270 14 280 30 M220 170 C230 186 270 186 280 170" fill="#f4ead2" stroke-width="3.5"/><circle cx="250" cy="22" r="5" fill="#e0b040" stroke-width="2"/><circle cx="250" cy="178" r="5" fill="#e0b040" stroke-width="2"/>`,
   },
   // ─── Lumières ───
   {
@@ -1496,6 +1711,10 @@ export const SCATTER_SETS: ScatterSet[] = [
   { id: 'pics', name: 'Pics enneigés', assets: ['r-pic-1', 'r-pic-2', 'r-montagne-3'], spacing: 1.25, rotate: false },
   { id: 'collines', name: 'Collines', assets: ['r-colline-1', 'r-colline-2'], spacing: 1.2, rotate: false },
   { id: 'marais', name: 'Marais', assets: ['r-roseaux'], spacing: 0.75, rotate: false },
+  { id: 'dunes', name: 'Dunes', assets: ['r-dunes-1', 'r-dunes-2'], spacing: 1.4, rotate: false },
+  { id: 'champs', name: 'Champs cultivés', assets: ['r-champs'], spacing: 0.9, rotate: false },
+  { id: 'vignes', name: 'Vignobles', assets: ['r-vignes'], spacing: 0.85, rotate: false },
+  { id: 'vagues', name: 'Vagues', assets: ['r-vagues'], spacing: 1.8, rotate: false },
   { id: 'bois', name: 'Bois (carte de combat)', assets: ['arbre', 'sapin', 'buisson', 'arbuste-fleuri'], spacing: 2.1, rotate: true },
   { id: 'rocaille', name: 'Rochers (carte de combat)', assets: ['rocher', 'cailloux', 'herbes-hautes', 'fleurs'], spacing: 1.1, rotate: true },
 ];
