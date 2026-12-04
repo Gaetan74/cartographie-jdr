@@ -113,6 +113,54 @@ test('export image Eryndral : taille connue, sans grille', async ({ page }) => {
   expect(png.readUInt32BE(20)).toBe(2000);
 });
 
+async function roomWithDoorAndTorch(page: Page) {
+  await open(page);
+  await page.keyboard.press('w');
+  await drag(page, [2, 2], [8, 6]);
+  await page.keyboard.press('d');
+  await click(page, 4.3, 6.05);
+  await page.locator('[data-asset="torche"]').click();
+  await click(page, 3.5, 2.5);
+  await page.keyboard.press('Escape');
+  const lv = await level(page);
+  expect(lv.openings).toHaveLength(1);
+  expect(lv.objects.map((o: any) => o.assetId)).toEqual(['torche']);
+}
+
+test('export Universal VTT : murs, porte et lumière de la torche', async ({ page }) => {
+  await roomWithDoorAndTorch(page);
+  await page.getByRole('button', { name: 'Exporter' }).click();
+  await page.getByRole('button', { name: /Universal VTT/ }).click();
+  await expect(page.getByTestId('export-summary')).toContainText('1 porte(s)');
+  await expect(page.getByTestId('export-summary')).toContainText('dont 1 venant des torches');
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Télécharger le .dd2vtt' }).click()]);
+  expect(dl.suggestedFilename()).toBe('nouvelle-carte.dd2vtt');
+  const vtt = JSON.parse(readFileSync(await dl.path(), 'utf8'));
+  expect(vtt.resolution.pixels_per_grid).toBe(100);
+  expect(vtt.portals).toHaveLength(1);
+  expect(vtt.lights).toHaveLength(1);
+  expect(vtt.lights[0].position).toEqual({ x: 3.5, y: 2.5 });
+  expect(vtt.line_of_sight.length).toBeGreaterThan(0);
+  const png = Buffer.from(vtt.image, 'base64');
+  expect(png.readUInt32BE(16)).toBe(3000);
+});
+
+test('export scène Foundry : archive avec image, scène et mode d\'emploi', async ({ page }) => {
+  await roomWithDoorAndTorch(page);
+  await page.getByRole('button', { name: 'Exporter' }).click();
+  await page.getByRole('button', { name: /Scène Foundry/ }).click();
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Télécharger la scène Foundry' }).click()]);
+  expect(dl.suggestedFilename()).toBe('nouvelle-carte-foundry.zip');
+  const JSZip = (await import('jszip')).default;
+  const zip = await JSZip.loadAsync(readFileSync(await dl.path()));
+  expect(Object.keys(zip.files).sort()).toEqual(['LISEZMOI.txt', 'cartographie-jdr/', 'cartographie-jdr/nouvelle-carte.webp', 'fvtt-Scene-nouvelle-carte.json']);
+  const scene = JSON.parse(await zip.file('fvtt-Scene-nouvelle-carte.json')!.async('string'));
+  expect(scene.background.src).toBe('cartographie-jdr/nouvelle-carte.webp');
+  expect(scene.grid).toMatchObject({ type: 1, size: 100, distance: 1.5, units: 'm' });
+  expect(scene.walls.filter((w: any) => w.door === 1)).toHaveLength(1);
+  expect(scene.lights).toHaveLength(1);
+});
+
 test('fichier .carte : enregistrer puis rouvrir, avec une image importée', async ({ page, browser }) => {
   await open(page);
   // petite image PNG 400×200 générée dans la page

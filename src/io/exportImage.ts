@@ -5,6 +5,7 @@ import { assetTexture } from '../render/assetTextures';
 import { CELL, MapScene } from '../render/scene';
 import { labelFontsReady } from '../render/labelDecor';
 import { composeTerrain } from '../render/terrainCompose';
+import { ambianceCanvas, fogCanvas, glowCanvas } from '../render/ambiance';
 
 export interface ImageExportOptions {
   /** Pixels par case : c'est la valeur à donner à Eryndral ou à la table virtuelle */
@@ -79,7 +80,10 @@ export async function exportLevelImage(
     showGrid: opts.grid,
     gridWidth: Math.max(1, (CELL / opts.ppc) * 1.2),
     editorMarkers: false,
-    ambiance: opts.ambiance,
+    // l'ambiance est appliquée plus bas, sur l'image assemblée : ses modes de
+    // fusion (produit, écran) n'ont de sens qu'au-dessus du terrain, absent
+    // du rendu Pixi d'export
+    ambiance: false,
     terrainPpc: opts.ppc,
     getAsset,
   });
@@ -110,6 +114,19 @@ export async function exportLevelImage(
     inner.removeChildren();
     scene.destroy();
     outer.destroy({ children: true });
+  }
+
+  if (opts.ambiance) {
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    const layer = (c: HTMLCanvasElement, op: GlobalCompositeOperation) => {
+      ctx.globalCompositeOperation = op;
+      ctx.drawImage(c, 0, 0, width, height);
+    };
+    layer(glowCanvas(doc.width, doc.height), 'screen');
+    layer(ambianceCanvas(doc.width, doc.height), 'multiply');
+    layer(fogCanvas(doc.width, doc.height), 'source-over');
+    ctx.globalCompositeOperation = 'source-over';
   }
 
   const mime = opts.format === 'webp' ? 'image/webp' : 'image/png';

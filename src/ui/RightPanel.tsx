@@ -458,7 +458,7 @@ function Readiness() {
         </span>
         <div className="hint" style={{ color: '#c4c8cf' }}>
           <b style={{ color: 'var(--text)' }}>Données prêtes pour les exports VTT</b>
-          {segs} segment(s) de mur, {doors} porte(s), {windows} fenêtre(s), {level.lights.length} lumière(s). Les exports Foundry et Roll20 arrivent à l'étape 4.
+          {segs} segment(s) de mur, {doors} porte(s), {windows} fenêtre(s), {level.lights.length} lumière(s). Export Foundry et Universal VTT (Roll20) dans « Exporter ».
         </div>
       </div>
     </div>
