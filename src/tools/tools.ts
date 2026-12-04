@@ -15,6 +15,8 @@ import {
   wallSegments,
 } from '../model/geometry';
 import { paintTerrain } from '../model/terrain';
+import { placePrefab, prefabOrigin, transformPrefab, type Prefab } from '../model/prefab';
+import { getPrefab } from '../io/prefabs';
 import type { Layer, LayerKind, Level, Vec2 } from '../model/types';
 import { getAsset } from '../state/assets';
 import { currentLevel, useEditor, type SelectionRef, type ToolId } from '../state/store';
@@ -720,6 +722,150 @@ function createObjectTool(): Tool {
   };
 }
 
+// ─── Pose de prefabs ────────────────────────────────────────────────────
+let transformed: { key: string; p: Prefab } | null = null;
+
+/** Prefab choisi, tourné et retourné comme demandé */
+export function placingPrefab(): Prefab | undefined {
+  const s = st();
+  const base = getPrefab(s.placingPrefabId);
+  if (!base) return undefined;
+  const key = `${base.id}|${base.name}|${s.prefabRotation}|${s.prefabMirror}`;
+  if (transformed?.key !== key) transformed = { key, p: transformPrefab(base, s.prefabRotation, s.prefabMirror) };
+  return transformed.p;
+}
+
+export function rotatePlacingPrefab(deg = 90) {
+  st().set({ prefabRotation: (((st().prefabRotation + deg) % 360) + 360) % 360 });
+}
+
+export function mirrorPlacingPrefab() {
+  st().set({ prefabMirror: !st().prefabMirror });
+}
+
+/** Pose le prefab choisi, centré sur `p` ; sélectionne ce qui a été posé */
+export function placePrefabAt(p: Vec2, free: boolean): SelectionRef[] | null {
+  const prefab = placingPrefab();
+  if (!prefab) {
+    status('Choisis un prefab dans la bibliothèque.');
+    return null;
+  }
+  const lv = level();
+  const kinds = new Set<LayerKind>([
+    ...prefab.walls.map((x) => x.layer),
+    ...prefab.objects.map((x) => x.layer),
+    ...prefab.lights.map((x) => x.layer),
+    ...prefab.notes.map((x) => x.layer),
+    ...prefab.labels.map((x) => x.layer),
+    ...prefab.cliffs.map((x) => x.layer),
+    ...prefab.paths.map((x) => x.layer),
+  ]);
+  for (const k of kinds) {
+    const layer = lv.layers.find((l) => l.kind === k);
+    if (layer?.locked) {
+      status(`Le calque « ${layer.name} » est verrouillé : déverrouille-le pour poser ce prefab.`);
+      return null;
+    }
+  }
+  const origin = prefabOrigin(prefab, p, st().snap && !free);
+  const { doc } = st();
+  let refs: ReturnType<typeof placePrefab> | null = null;
+  st().edit((l) => {
+    refs = placePrefab(l, doc.width, doc.height, prefab, origin, (k) => (l.layers.find((x) => x.kind === k) ?? layerOfKind(l as Level, 'objects')).id);
+  });
+  if (!refs) return null;
+  const r = refs as ReturnType<typeof placePrefab>;
+  const sel: SelectionRef[] = [
+    ...r.walls.map((id) => ({ kind: 'wall' as const, id })),
+    ...r.objects.map((id) => ({ kind: 'object' as const, id })),
+    ...r.cliffs.map((id) => ({ kind: 'cliff' as const, id })),
+    ...r.paths.map((id) => ({ kind: 'path' as const, id })),
+    ...r.labels.map((id) => ({ kind: 'label' as const, id })),
+    ...r.lights.map((id) => ({ kind: 'light' as const, id })),
+    ...r.notes.map((id) => ({ kind: 'note' as const, id })),
+  ];
+  st().select(sel);
+  status(`« ${prefab.name} » posé : ${sel.length} éléments, tous modifiables. Échap pour désélectionner.`);
+  return sel;
+}
+
+function createPrefabTool(): Tool {
+  let hover: Vec2 | null = null;
+  let pixel = 0.01;
+  let free = false;
+  return {
+    id: 'prefab',
+    cursor: 'copy',
+    down(e) {
+      if (e.button !== 0) return;
+      placePrefabAt(e.p, e.shift);
+    },
+    move(e) {
+      hover = e.p;
+      pixel = e.pixel;
+      free = e.shift;
+    },
+    up() {},
+    key(e) {
+      if (e.ctrlKey || e.metaKey || e.altKey) return false;
+      if (e.key === 'r' || e.key === 'R') {
+        rotatePlacingPrefab(e.shiftKey ? -90 : 90);
+        return true;
+      }
+      if (e.key === 'f' || e.key === 'F') {
+        mirrorPlacingPrefab();
+        return true;
+      }
+      if (e.key === 'Escape' && st().selection.length) {
+        st().select([]);
+        return true;
+      }
+      return false;
+    },
+    overlay(g) {
+      const prefab = hover && placingPrefab();
+      if (!hover || !prefab) return;
+      const o = prefabOrigin(prefab, hover, st().snap && !free);
+      const lw = 2 * pixel * CELL;
+      const P = (q: Vec2) => [W(o.x + q.x), W(o.y + q.y)] as const;
+      g.rect(W(o.x), W(o.y), W(prefab.width), W(prefab.height)).fill({ color: ACCENT, alpha: 0.1 }).stroke({ width: lw, color: ACCENT });
+      for (const path of prefab.paths) {
+        if (path.points.length < 2) continue;
+        g.moveTo(...P(path.points[0]));
+        for (const q of path.points.slice(1)) g.lineTo(...P(q));
+        g.stroke({ width: Math.max(lw, W(Math.min(path.width, 1))), color: 0x7fb6d8, alpha: 0.6 });
+      }
+      for (const c of prefab.cliffs) {
+        if (c.points.length < 2) continue;
+        g.moveTo(...P(c.points[0]));
+        for (const q of c.points.slice(1)) g.lineTo(...P(q));
+        if (c.closed) g.closePath();
+        g.stroke({ width: lw * 1.5, color: 0x8a6a48, alpha: 0.8 });
+      }
+      for (const ob of prefab.objects) {
+        const asset = getAsset(ob.assetId);
+        const w = (asset?.footprint.w ?? 1) * ob.scale;
+        const h = (asset?.footprint.h ?? 1) * ob.scale;
+        const a = (ob.rotation * Math.PI) / 180;
+        const pts = [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]].flatMap(([x, y]) => P({ x: ob.position.x + x * Math.cos(a) - y * Math.sin(a), y: ob.position.y + x * Math.sin(a) + y * Math.cos(a) }));
+        g.poly(pts, true).fill({ color: ACCENT, alpha: 0.18 }).stroke({ width: lw * 0.6, color: ACCENT, alpha: 0.7 });
+      }
+      for (const w of prefab.walls) {
+        const segs = wallSegments({ ...w, layerId: '' });
+        for (const [a, b] of segs) g.moveTo(...P(a)).lineTo(...P(b));
+        g.stroke({ width: Math.max(W(w.thickness), 3 * pixel * CELL), color: 0x2b2118, alpha: 0.75 });
+        for (const op of prefab.openings.filter((x) => x.wallId === w.id)) {
+          const geom = openingGeometry({ ...w, layerId: '' }, op);
+          if (geom) g.moveTo(...P(geom.a)).lineTo(...P(geom.b)).stroke({ width: Math.max(W(w.thickness) + 2 * lw, 5 * pixel * CELL), color: op.kind === 'window' ? 0x9fd3ff : ACCENT });
+        }
+      }
+    },
+    reset() {
+      hover = null;
+    },
+  };
+}
+
 // ─── Lumières et notes ──────────────────────────────────────────────────
 function createLightTool(): Tool {
   let hover: Vec2 | null = null;
@@ -1144,6 +1290,7 @@ export function createTools(): Record<Exclude<ToolId, 'pan'>, Tool> {
     door: createDoorTool(),
     terrain: createTerrainTool(),
     object: createObjectTool(),
+    prefab: createPrefabTool(),
     light: createLightTool(),
     note: createNoteTool(),
   };

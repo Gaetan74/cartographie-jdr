@@ -1,9 +1,10 @@
 import { create } from 'zustand';
 import { produce, type Draft } from 'immer';
 import { createDoc } from '../model/doc';
+import type { Prefab } from '../model/prefab';
 import type { AssetDef, CliffStyle, LabelStyle, Level, MapDoc, OpeningKind, PathKind, WallStyle } from '../model/types';
 
-export type ToolId = 'select' | 'wall' | 'cliff' | 'path' | 'door' | 'terrain' | 'scatter' | 'object' | 'label' | 'light' | 'note' | 'pan';
+export type ToolId = 'select' | 'wall' | 'cliff' | 'path' | 'door' | 'terrain' | 'scatter' | 'object' | 'prefab' | 'label' | 'light' | 'note' | 'pan';
 
 export type SelectionKind = 'object' | 'wall' | 'cliff' | 'path' | 'label' | 'opening' | 'light' | 'note';
 export interface SelectionRef {
@@ -68,6 +69,15 @@ export interface EditorState {
   /** Calque choisi dans le panneau (reçoit les objets s'il est de type sol/objets) */
   activeLayerId: string | null;
   userAssets: AssetDef[];
+  /** Prefabs enregistrés par l'utilisateur (les prefabs fournis sont à part) */
+  userPrefabs: Prefab[];
+  /** Prefab choisi pour l'outil Prefab */
+  placingPrefabId: string | null;
+  /** Rotation (quarts de tour, sens horaire) et miroir du prefab à poser */
+  prefabRotation: number;
+  prefabMirror: boolean;
+  /** Fenêtre « Enregistrer comme prefab » ouverte */
+  savePrefabOpen: boolean;
   status: string;
   lastSavedAt: number | null;
 
@@ -130,6 +140,11 @@ export const useEditor = create<EditorState>()((set, get) => ({
   placingAssetId: null,
   activeLayerId: null,
   userAssets: [],
+  userPrefabs: [],
+  placingPrefabId: null,
+  prefabRotation: 0,
+  prefabMirror: false,
+  savePrefabOpen: false,
   status: '',
   lastSavedAt: null,
 

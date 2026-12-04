@@ -12,9 +12,11 @@ import { collectVttData, vttSummary } from '../io/vttExport';
 import { getAsset } from '../state/assets';
 import { currentLevel, useEditor } from '../state/store';
 import { Icon } from './icons';
+import { savePrefabFromSelection } from '../io/prefabs';
+import { PREFAB_CATEGORY_LABELS, type PrefabCategory } from '../model/prefab';
 import { editorRef } from './MapView';
 
-function Dialog({ title, onClose, children, labelledBy = 'dlg-title' }: { title: string; onClose: () => void; children: React.ReactNode; labelledBy?: string }) {
+export function Dialog({ title, onClose, children, labelledBy = 'dlg-title' }: { title: string; onClose: () => void; children: React.ReactNode; labelledBy?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -456,6 +458,7 @@ const SHORTCUTS: [string, string][] = [
   ['D', 'Portes et fenêtres'],
   ['B', 'Pinceau de terrain'],
   ['O', 'Objets'],
+  ['M', 'Prefabs (R tourne, F retourne avant de poser)'],
   ['L', 'Lumières'],
   ['N', 'Notes MJ'],
   ['H ou Espace maintenu', 'Déplacer la vue'],
@@ -484,6 +487,65 @@ export function HelpDialog({ onClose }: { onClose: () => void }) {
           </li>
         ))}
       </ul>
+    </Dialog>
+  );
+}
+
+export function SavePrefabDialog({ onClose }: { onClose: () => void }) {
+  const count = useEditor((s) => s.selection.length);
+  const [name, setName] = useState('');
+  const [category, setCategory] = useState<PrefabCategory>('batiments');
+  const [terrain, setTerrain] = useState(true);
+  const [error, setError] = useState('');
+  const save = async () => {
+    try {
+      await savePrefabFromSelection({ name: name.trim() || 'Mon prefab', category, includeTerrain: terrain });
+      useEditor.getState().set({ tool: 'prefab' });
+      onClose();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+  return (
+    <Dialog title="Enregistrer comme prefab" onClose={onClose}>
+      <form
+        style={{ display: 'flex', flexDirection: 'column', gap: 16 }}
+        onSubmit={(e) => {
+          e.preventDefault();
+          save();
+        }}
+      >
+        <p className="hint" style={{ marginTop: 0 }}>
+          {count} élément(s) sélectionné(s). Les portes et fenêtres suivent leurs murs. Le prefab est gardé dans ce navigateur ; exporte-le pour le partager.
+        </p>
+        <label className="field">
+          <span>Nom</span>
+          <input autoFocus value={name} style={{ width: 260 }} placeholder="Ex. Échoppe d'herboriste" onChange={(e) => setName(e.target.value)} />
+        </label>
+        <label className="field">
+          <span>Catégorie</span>
+          <select value={category} onChange={(e) => setCategory(e.target.value as PrefabCategory)}>
+            {(Object.keys(PREFAB_CATEGORY_LABELS) as PrefabCategory[]).map((c) => (
+              <option key={c} value={c}>
+                {PREFAB_CATEGORY_LABELS[c]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          <span>Emporter les sols peints dessous</span>
+          <input type="checkbox" checked={terrain} onChange={(e) => setTerrain(e.target.checked)} />
+        </label>
+        {error && <div className="callout error">{error}</div>}
+        <div className="dialog-actions">
+          <button type="button" className="secondary" onClick={onClose}>
+            Annuler
+          </button>
+          <button type="submit" className="primary">
+            Enregistrer le prefab
+          </button>
+        </div>
+      </form>
     </Dialog>
   );
 }
