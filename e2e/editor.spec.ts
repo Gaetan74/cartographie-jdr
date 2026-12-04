@@ -283,7 +283,8 @@ test('générer un donjon puis le retoucher', async ({ page }) => {
   await page.getByRole('group', { name: 'Type de carte à générer' }).getByRole('button', { name: 'Donjon', exact: true }).click();
   await page.getByLabel('Graine').fill('e2e-crypte');
   await page.getByRole('button', { name: 'Générer la carte' }).click();
-  await expect(page.locator('.dialog')).toHaveCount(0);
+  // en intégration continue (WebGL logiciel), le premier rendu de la carte générée est lent
+  await expect(page.locator('.dialog')).toHaveCount(0, { timeout: 120_000 });
   let lv = await level(page);
   expect(lv.walls.length).toBeGreaterThan(2);
   expect(lv.openings.length).toBeGreaterThan(1);
@@ -295,7 +296,8 @@ test('générer un donjon puis le retoucher', async ({ page }) => {
   await page.getByRole('button', { name: 'Générer…' }).click();
   await page.getByLabel('Graine').fill('e2e-crypte');
   await page.getByRole('button', { name: 'Générer la carte' }).click();
-  await expect(page.locator('.dialog')).toHaveCount(0);
+  // en intégration continue (WebGL logiciel), le premier rendu de la carte générée est lent
+  await expect(page.locator('.dialog')).toHaveCount(0, { timeout: 120_000 });
   lv = await level(page);
   expect(JSON.stringify(lv.walls.map((w: any) => w.points))).toBe(walls);
   // c'est une carte normale : on peut annuler une retouche
