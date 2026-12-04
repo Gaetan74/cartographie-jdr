@@ -101,6 +101,157 @@ function planks(x: number, y: number, w: number, h: number, n: number, vertical:
   return out + grain(x, y, w, h, seed, vertical);
 }
 
+// ─── Symboles de carte de région (vus de côté, comme sur les cartes anciennes) ───
+
+/** Montagne : versant éclairé à gauche, versant à l'ombre hachuré à droite */
+function mountain(seed: number, o: { snow?: number; sharp?: boolean; twin?: boolean } = {}): string {
+  const r = rand(seed);
+  const base = 172;
+  const peaks = o.twin
+    ? [{ x: 74 + r() * 8, y: 40 + r() * 10, l: 14, rr: 122 }, { x: 128 + r() * 8, y: 62 + r() * 10, l: 70, rr: 188 }]
+    : [{ x: 92 + r() * 16, y: (o.sharp ? 18 : 30) + r() * 10, l: 12, rr: 188 }];
+  let out = `<ellipse cx="104" cy="${base}" rx="92" ry="12" fill="#141226" fill-opacity="0.32" stroke="none" filter="url(#sh)"/>`;
+  // du plus lointain au plus proche : le second pic passe devant
+  for (const pk of peaks) {
+    const jag = (x0: number, y0: number, x1: number, y1: number, n: number) => {
+      let d = '';
+      for (let i = 1; i <= n; i++) {
+        const t = i / n;
+        const j = i < n ? (r() - 0.5) * 10 : 0;
+        d += ` L${(x0 + (x1 - x0) * t + j * 0.4).toFixed(1)} ${(y0 + (y1 - y0) * t + j).toFixed(1)}`;
+      }
+      return d;
+    };
+    const left = `M${pk.l} ${base}${jag(pk.l, base, pk.x, pk.y, 4)}`;
+    const right = jag(pk.x, pk.y, pk.rr, base, 4);
+    const ridgeX = pk.x + (pk.rr - pk.x) * 0.18;
+    const ridge = `M${pk.x.toFixed(1)} ${pk.y.toFixed(1)} L${(pk.x + 4).toFixed(1)} ${(pk.y + 40).toFixed(1)} L${ridgeX.toFixed(1)} ${(base - 50).toFixed(1)} L${(ridgeX + 6).toFixed(1)} ${base}`;
+    out += `<path d="${left}${right} Z" fill="#e4d6b6" stroke="none"/>`;
+    // versant à l'ombre
+    out += `<path d="${ridge} L${pk.rr} ${base}${jag(pk.rr, base, pk.x, pk.y, 1).replace(/^ L/, ' L')} Z" fill="#a8988c" stroke="none"/>`;
+    // hachures de l'ombre, parallèles à la pente
+    for (let i = 0; i < 9; i++) {
+      const t = (i + 1) / 10;
+      const x0 = pk.x + (pk.rr - pk.x) * t * 0.92;
+      const y0 = pk.y + (base - pk.y) * t * 0.92;
+      out += `<path d="M${(x0 - 4).toFixed(1)} ${(y0 + 4).toFixed(1)} l${(-10 - r() * 8).toFixed(1)} ${(14 + r() * 10).toFixed(1)}" stroke-width="1.8" stroke-opacity="0.75"/>`;
+    }
+    if (o.snow) {
+      const s = o.snow;
+      const sl = { x: pk.x + (pk.l - pk.x) * s, y: pk.y + (base - pk.y) * s };
+      const sr = { x: pk.x + (pk.rr - pk.x) * s, y: pk.y + (base - pk.y) * s };
+      out += `<path d="M${pk.x.toFixed(1)} ${pk.y.toFixed(1)} L${sl.x.toFixed(1)} ${sl.y.toFixed(1)} l8 -6 l6 8 l8 -10 l6 6 L${(pk.x + 4).toFixed(1)} ${(sl.y - 2).toFixed(1)} l8 8 l6 -6 L${sr.x.toFixed(1)} ${sr.y.toFixed(1)} Z" fill="#f7f9fb" stroke-width="2.5"/>`;
+    }
+    out += `<path d="${left}${right}" fill="none" stroke-width="${SW}"/>`;
+    out += `<path d="${ridge}" fill="none" stroke-width="2.5"/>`;
+    // petits ressauts sur le versant éclairé
+    out += `<path d="M${(pk.l + (pk.x - pk.l) * 0.5).toFixed(1)} ${(base - (base - pk.y) * 0.45).toFixed(1)} l10 6 M${(pk.l + (pk.x - pk.l) * 0.7).toFixed(1)} ${(base - (base - pk.y) * 0.7).toFixed(1)} l8 5" stroke-width="1.8" stroke-opacity="0.7"/>`;
+  }
+  return out;
+}
+
+/** Colline arrondie, herbeuse, hachurée côté ombre */
+function hill(seed: number): string {
+  const r = rand(seed);
+  const top = 22 + r() * 14;
+  const cx = 92 + r() * 16;
+  let out = `<ellipse cx="104" cy="86" rx="90" ry="9" fill="#141226" fill-opacity="0.3" stroke="none" filter="url(#sh)"/>`;
+  out += `<path d="M10 86 C30 ${top + 20} ${cx - 40} ${top} ${cx} ${top} C${cx + 44} ${top} 170 ${top + 26} 190 86 Z" fill="#b9c77e" stroke="none"/>`;
+  out += `<path d="M${cx + 6} ${top + 2} C${cx + 46} ${top + 4} 170 ${top + 28} 190 86 L${cx + 24} 86 C${cx + 30} 60 ${cx + 22} ${top + 20} ${cx + 6} ${top + 2} Z" fill="#8ea25a" stroke="none"/>`;
+  for (let i = 0; i < 7; i++) {
+    const t = (i + 1) / 8;
+    const x = cx + 14 + (176 - cx) * t;
+    const y = top + 6 + (80 - top) * t * t;
+    out += `<path d="M${x.toFixed(1)} ${y.toFixed(1)} l-8 ${(8 + r() * 6).toFixed(1)}" stroke-width="1.8" stroke-opacity="0.7"/>`;
+  }
+  out += `<path d="M10 86 C30 ${top + 20} ${cx - 40} ${top} ${cx} ${top} C${cx + 44} ${top} 170 ${top + 26} 190 86" fill="none" stroke-width="${SW}"/>`;
+  out += `<path d="M${cx - 30} ${top + 18} q6 -4 12 0 M${cx - 56} ${top + 34} q5 -3 10 0" fill="none" stroke-width="1.8" stroke-opacity="0.7"/>`;
+  return out;
+}
+
+/** Petit arbre feuillu (une case) : houppier rond sur un tronc */
+function smallTree(seed: number): string {
+  const r = rand(seed);
+  const cx = 48 + r() * 6;
+  const cy = 38 + r() * 6;
+  const R = 24 + r() * 6;
+  let d = '';
+  const n = 9;
+  for (let i = 0; i <= n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    const rr = R * (0.88 + r() * 0.14);
+    const x = cx + Math.cos(a) * rr;
+    const y = cy + Math.sin(a) * rr * 0.92;
+    if (!i) d = `M${x.toFixed(1)} ${y.toFixed(1)}`;
+    else {
+      const am = a - Math.PI / n;
+      d += ` Q${(cx + Math.cos(am) * R * 1.18).toFixed(1)} ${(cy + Math.sin(am) * R * 1.1).toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)}`;
+    }
+  }
+  const cid = `st${seed}`;
+  return `<ellipse cx="${cx + 6}" cy="88" rx="${R * 0.8}" ry="7" fill="#141226" fill-opacity="0.35" stroke="none" filter="url(#sh)"/>
+<path d="M${cx - 3} ${cy + R * 0.6} L${cx - 4} 88 L${cx + 5} 88 L${cx + 3} ${cy + R * 0.6} Z" fill="#7a5a36" stroke-width="3"/>
+<clipPath id="${cid}"><path d="${d} Z"/></clipPath>
+<path d="${d} Z" fill="url(#leaf)" stroke="none"/>
+<g clip-path="url(#${cid})"><circle cx="${cx + R * 0.6}" cy="${cy + R * 0.6}" r="${R}" fill="#2f4a1f" fill-opacity="0.35" stroke="none"/>
+${Array.from({ length: 5 }, (_, i) => `<path d="M${(cx + R * 0.1 + i * 4).toFixed(1)} ${(cy + R * 0.2 + i * 3).toFixed(1)} l6 6" stroke-width="1.6" stroke-opacity="0.6"/>`).join('')}</g>
+<path d="${d} Z" fill="none" stroke-width="3.5"/>`;
+}
+
+/** Petit conifère : étages triangulaires */
+function smallPine(seed: number): string {
+  const r = rand(seed);
+  const cx = 50 + (r() - 0.5) * 6;
+  const top = 10 + r() * 8;
+  let out = `<ellipse cx="${cx + 6}" cy="88" rx="18" ry="6" fill="#141226" fill-opacity="0.35" stroke="none" filter="url(#sh)"/>`;
+  out += `<rect x="${cx - 3}" y="76" width="6" height="12" fill="#6b4a2a" stroke-width="2.5"/>`;
+  const tiers = 3;
+  for (let i = 0; i < tiers; i++) {
+    const y0 = top + i * 18;
+    const y1 = y0 + 34;
+    const half = 12 + i * 7;
+    out += `<path d="M${cx} ${y0} L${cx + half} ${y1} Q${cx} ${y1 - 5} ${cx - half} ${y1} Z" fill="${i % 2 ? '#3f6a3a' : '#4f7d45'}" stroke-width="3"/>`;
+    out += `<path d="M${cx} ${y0 + 4} L${cx + half * 0.8} ${y1 - 2} Q${cx + 4} ${y1 - 4} ${cx} ${y0 + 4} Z" fill="#203a1c" fill-opacity="0.35" stroke="none"/>`;
+  }
+  return out;
+}
+
+/** Petite maison vue de face, toit rouge, pour villes et villages */
+function house(x: number, y: number, k = 1): string {
+  const w = 22 * k;
+  const h = 14 * k;
+  return `<rect x="${(x - w / 2).toFixed(1)}" y="${(y - h / 2).toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" fill="#efe4cc" stroke-width="2.5"/>
+<path d="M${(x - w / 2 - 3 * k).toFixed(1)} ${(y - h / 2).toFixed(1)} L${x.toFixed(1)} ${(y - h / 2 - 12 * k).toFixed(1)} L${(x + w / 2 + 3 * k).toFixed(1)} ${(y - h / 2).toFixed(1)} Z" fill="#b5523f" stroke-width="2.5"/>
+<rect x="${(x - 3 * k).toFixed(1)}" y="${(y - 1 * k).toFixed(1)}" width="${(6 * k).toFixed(1)}" height="${(8 * k).toFixed(1)}" fill="#5e3d22" stroke-width="1.5"/>`;
+}
+
+/** Tour ronde à toit conique ; (x, y) = pied de la tour */
+function tower(x: number, y: number, k = 1): string {
+  const w = 18 * k;
+  const h = 30 * k;
+  return `<rect x="${(x - w / 2).toFixed(1)}" y="${(y - h).toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" fill="url(#stone)" stroke-width="3"/>
+<path d="M${(x - w / 2 - 3 * k).toFixed(1)} ${(y - h).toFixed(1)} L${x.toFixed(1)} ${(y - h - 20 * k).toFixed(1)} L${(x + w / 2 + 3 * k).toFixed(1)} ${(y - h).toFixed(1)} Z" fill="#4e5a7a" stroke-width="3"/>
+<rect x="${(x - 2.5 * k).toFixed(1)}" y="${(y - h * 0.7).toFixed(1)}" width="${(5 * k).toFixed(1)}" height="${(8 * k).toFixed(1)}" rx="2" fill="#2b2620" stroke="none"/>`;
+}
+
+/** Créneaux le long du haut d'un mur */
+function crenels(x: number, y: number, w: number): string {
+  const n = Math.max(3, Math.round(w / 14));
+  const step = w / n;
+  return Array.from({ length: n }, (_, i) => (i % 2 ? '' : `<rect x="${(x + i * step).toFixed(1)}" y="${y - 8}" width="${step.toFixed(1)}" height="8" fill="#b7b2aa" stroke-width="2.5"/>`)).join('');
+}
+
+/** Voilier vu de côté ; (x, y) = ligne de flottaison */
+function ship(x: number, y: number, k = 1): string {
+  const s = (v: number) => (v * k).toFixed(1);
+  return `<path d="M${x - 30 * k} ${y - 10 * k} Q${x} ${y + 8 * k} ${x + 32 * k} ${y - 12 * k} L${x + 26 * k} ${y} Q${x} ${y + 10 * k} ${x - 24 * k} ${y} Z" fill="#7a4a2a" stroke-width="3"/>
+<path d="M${x} ${y - 8 * k} V${y - 56 * k}" stroke-width="3"/>
+<path d="M${x + 2 * k} ${y - 52 * k} Q${x + 24 * k} ${y - 36 * k} ${x + 2 * k} ${y - 14 * k} Z" fill="#f4ead2" stroke-width="2.5"/>
+<path d="M${x - 2 * k} ${y - 46 * k} Q${x - 18 * k} ${y - 32 * k} ${x - 2 * k} ${y - 16 * k} Z" fill="#e6d8b8" stroke-width="2.5"/>
+<path d="M${x} ${y - 56 * k} l${s(12)} ${s(4)} l${s(-12)} ${s(4)}" fill="#c4453a" stroke-width="2"/>
+<path d="M${x - 34 * k} ${y + 4 * k} q8 -4 16 0 M${x + 18 * k} ${y + 6 * k} q8 -4 16 0" fill="none" stroke="#2f6d86" stroke-width="2"/>`;
+}
+
 interface Src {
   id: string;
   name: string;
@@ -1141,6 +1292,142 @@ ${Array.from({ length: 6 }, (_, i) => `<ellipse cx="50" cy="50" rx="${36 - i * 0
 ${candle(40, 42)}<rect x="52" y="52" width="20" height="16" rx="2" fill="#8c3a31" stroke-width="2" transform="rotate(12 62 60)"/>
 ${shine('M22 22 H78', '#ffe2b8')}`,
   },
+  // ─── Région (symboles de carte de région, vus de côté) ───
+  ...[1, 2, 3].map((v) => ({
+    id: `r-montagne-${v}`, name: `Montagne ${v}`, category: 'region' as const, tags: ['montagne', 'relief', 'chaîne', 'région'], w: 2, h: 2,
+    body: mountain(600 + v, { snow: v === 3 ? 0.28 : 0, twin: v === 2 }),
+  })),
+  ...[1, 2].map((v) => ({
+    id: `r-pic-${v}`, name: `Pic enneigé ${v}`, category: 'region' as const, tags: ['montagne', 'pic', 'neige', 'sommet', 'région'], w: 2, h: 2,
+    body: mountain(620 + v, { snow: 0.45, sharp: true, twin: v === 2 }),
+  })),
+  ...[1, 2].map((v) => ({
+    id: `r-colline-${v}`, name: `Colline ${v}`, category: 'region' as const, tags: ['colline', 'relief', 'région'], w: 2, h: 1,
+    body: hill(640 + v),
+  })),
+  ...[1, 2, 3].map((v) => ({
+    id: `r-feuillu-${v}`, name: `Arbre (région) ${v}`, category: 'region' as const, tags: ['arbre', 'forêt', 'feuillu', 'région'], w: 1, h: 1,
+    body: smallTree(660 + v),
+  })),
+  ...[1, 2].map((v) => ({
+    id: `r-sapin-${v}`, name: `Sapin (région) ${v}`, category: 'region' as const, tags: ['sapin', 'conifère', 'forêt', 'région'], w: 1, h: 1,
+    body: smallPine(680 + v),
+  })),
+  {
+    id: 'r-roseaux', name: 'Marais', category: 'region', tags: ['marais', 'roseaux', 'marécage', 'région'], w: 1, h: 1,
+    body: `<path d="M14 70 h26 M52 64 h30 M22 84 h40" stroke="#4b8ea3" stroke-width="3"/>
+${[[30, 66], [62, 60], [44, 80]].map(([x, y]) => `<path d="M${x - 8} ${y} q2 -16 -4 -26 M${x} ${y} q0 -20 2 -32 M${x + 8} ${y} q-1 -14 6 -24" fill="none" stroke="#4f6b30" stroke-width="3"/><ellipse cx="${x + 2}" cy="${y - 30}" rx="3" ry="6" fill="#8a5a32" stroke-width="1.5"/>`).join('')}`,
+  },
+  {
+    id: 'r-village', name: 'Village', category: 'region', tags: ['village', 'hameau', 'maisons', 'région'], w: 1, h: 1,
+    body: [[30, 50, 1], [62, 42, 0.9], [50, 72, 1.05]].map(([x, y, k]) => house(x, y, k)).join(''),
+  },
+  {
+    id: 'r-ville', name: 'Ville', category: 'region', tags: ['ville', 'cité', 'remparts', 'région'], w: 2, h: 2,
+    body: `<ellipse cx="104" cy="112" rx="88" ry="78" fill="#141226" fill-opacity="0.3" stroke="none" filter="url(#sh)"/>
+<ellipse cx="100" cy="108" rx="84" ry="72" fill="#d8c9a6" stroke-width="${SW}"/>
+<ellipse cx="100" cy="108" rx="84" ry="72" fill="none" stroke="#8a847c" stroke-width="10"/>
+<ellipse cx="100" cy="108" rx="84" ry="72" fill="none" stroke-width="2.5" stroke-dasharray="7 5"/>
+${[[52, 92, 1.3], [86, 70, 1.4], [132, 84, 1.3], [64, 132, 1.3], [118, 130, 1.4], [150, 116, 1.1], [40, 120, 1.0]].map(([x, y, k]) => house(x, y, k)).join('')}
+${tower(100, 104, 1.5)}
+${[[16, 108], [184, 108], [100, 36], [100, 180]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="9" fill="#b7b2aa" stroke-width="3"/>`).join('')}`,
+  },
+  {
+    id: 'r-chateau', name: 'Château', category: 'region', tags: ['château', 'forteresse', 'seigneur', 'région'], w: 2, h: 2,
+    body: `<ellipse cx="104" cy="170" rx="84" ry="18" fill="#141226" fill-opacity="0.35" stroke="none" filter="url(#sh)"/>
+<rect x="36" y="96" width="128" height="72" fill="url(#stone)" stroke-width="${SW}"/>
+${crenels(36, 96, 128)}
+<path d="M92 168 v-28 a8 8 0 0 1 16 0 v28 z" fill="#3a2a22" stroke-width="3"/>
+<rect x="74" y="50" width="52" height="60" fill="url(#stone)" stroke-width="${SW}"/>${crenels(74, 50, 52)}
+<rect x="94" y="70" width="12" height="18" rx="6" fill="#3a2a22" stroke-width="2.5"/>
+${tower(36, 96, 1.25)}${tower(164, 96, 1.25)}
+<path d="M100 50 V18" stroke-width="3"/><path d="M100 18 l26 8 l-26 8 z" fill="#c4453a" stroke-width="2.5"/>
+<path d="M44 120 h112 M44 146 h112" stroke-width="1.6" stroke-opacity="0.5"/>`,
+  },
+  {
+    id: 'r-tour', name: 'Tour', category: 'region', tags: ['tour', 'mage', 'guet', 'région'], w: 1, h: 1,
+    body: `<ellipse cx="54" cy="88" rx="22" ry="7" fill="#141226" fill-opacity="0.35" stroke="none" filter="url(#sh)"/>${tower(50, 90, 1.55)}`,
+  },
+  {
+    id: 'r-ruines', name: 'Ruines', category: 'region', tags: ['ruines', 'vestiges', 'ancien', 'région'], w: 1, h: 1,
+    body: `<ellipse cx="52" cy="82" rx="40" ry="9" fill="#141226" fill-opacity="0.3" stroke="none" filter="url(#sh)"/>
+<path d="M14 84 V52 l8 -6 l6 8 V84 z" fill="url(#stone)" stroke-width="3.5"/>
+<path d="M36 84 V34 l7 -6 l5 10 l6 -4 V84 z" fill="url(#stone)" stroke-width="3.5"/>
+<path d="M62 84 V58 l10 4 l6 -6 l8 8 V84 z" fill="url(#stone)" stroke-width="3.5"/>
+<path d="M42 84 v-14 a6 6 0 0 1 12 0 v14" fill="#3a3530" stroke-width="2.5"/>
+<path d="M20 66 h6 M66 72 h12 M40 50 h10" stroke-width="1.6"/>
+<path d="M30 84 l6 -4 l5 4 z M80 84 l4 -6 l6 6 z" fill="#b7b2aa" stroke-width="2"/>`,
+  },
+  {
+    id: 'r-grotte', name: 'Grotte', category: 'region', tags: ['grotte', 'caverne', 'antre', 'donjon', 'région'], w: 1, h: 1,
+    body: `<ellipse cx="54" cy="84" rx="42" ry="9" fill="#141226" fill-opacity="0.35" stroke="none" filter="url(#sh)"/>
+<path d="M8 84 L22 44 L46 24 L70 34 L92 84 Z" fill="#b4ab9e" stroke-width="${SW}"/>
+<path d="M46 24 L52 52 L92 84 Z" fill="#8a8178" stroke="none"/>
+<path d="M8 84 L22 44 L46 24 L70 34 L92 84 Z" fill="none" stroke-width="${SW}"/>
+<path d="M32 84 C32 62 40 54 50 54 C60 54 68 62 68 84 Z" fill="#1f1a1e" stroke-width="3.5"/>
+<path d="M60 40 l10 8 M74 56 l8 10 M64 50 l6 10" stroke-width="1.8"/>`,
+  },
+  {
+    id: 'r-port', name: 'Port', category: 'region', tags: ['port', 'quai', 'mer', 'bateau', 'région'], w: 2, h: 2,
+    body: `<path d="M0 140 C50 128 150 132 200 120 V200 H0 Z" fill="#8fcac6" stroke="none"/>
+<path d="M0 140 C50 128 150 132 200 120" fill="none" stroke-width="3.5"/>
+<path d="M30 168 q10 -5 20 0 M120 176 q10 -5 20 0 M150 152 q8 -4 16 0" fill="none" stroke="#eefaf8" stroke-width="2.5"/>
+<rect x="86" y="128" width="16" height="56" fill="url(#wood)" stroke-width="3"/><rect x="102" y="166" width="40" height="12" fill="url(#wood)" stroke-width="3"/>
+${[[40, 96, 1.2], [76, 84, 1.3], [118, 92, 1.25], [156, 82, 1.1], [58, 118, 1.1]].map(([x, y, k]) => house(x, y, k)).join('')}
+${ship(160, 168, 0.75)}`,
+  },
+  {
+    id: 'r-camp', name: 'Campement', category: 'region', tags: ['camp', 'tentes', 'bivouac', 'armée', 'région'], w: 1, h: 1,
+    body: `<ellipse cx="52" cy="80" rx="40" ry="10" fill="#141226" fill-opacity="0.3" stroke="none" filter="url(#sh)"/>
+${[[30, 62, '#c9b27a'], [68, 56, '#b5523f'], [52, 80, '#c9b27a']].map(([x, y, c]) => `<path d="M${(x as number) - 16} ${y} L${x} ${(y as number) - 24} L${(x as number) + 16} ${y} Z" fill="${c}" stroke-width="3"/><path d="M${x} ${(y as number) - 24} V${y} M${x} ${(y as number) - 24} l-4 -6" stroke-width="2"/>`).join('')}
+<circle cx="80" cy="82" r="6" fill="url(#fire)" stroke-width="2"/>`,
+  },
+  {
+    id: 'r-temple', name: 'Temple', category: 'region', tags: ['temple', 'sanctuaire', 'ancien', 'région'], w: 1, h: 1,
+    body: `<ellipse cx="54" cy="84" rx="40" ry="8" fill="#141226" fill-opacity="0.3" stroke="none" filter="url(#sh)"/>
+<path d="M14 40 L50 16 L86 40 Z" fill="#d9d4cb" stroke-width="3.5"/>
+<rect x="16" y="40" width="68" height="8" fill="#c6c1b8" stroke-width="3"/>
+${[24, 40, 56, 72].map((x) => `<rect x="${x}" y="48" width="8" height="30" fill="url(#stone)" stroke-width="2.5"/>`).join('')}
+<rect x="10" y="78" width="80" height="8" fill="#b7b2aa" stroke-width="3"/>`,
+  },
+  {
+    id: 'r-volcan', name: 'Volcan', category: 'region', tags: ['volcan', 'lave', 'montagne', 'feu', 'région'], w: 3, h: 3,
+    body: `<ellipse cx="156" cy="268" rx="132" ry="22" fill="#141226" fill-opacity="0.35" stroke="none" filter="url(#sh)"/>
+<path d="M20 264 L118 96 L182 96 L280 264 Z" fill="#9a8478" stroke-width="${SW}"/>
+<path d="M150 104 L176 264 L280 264 L182 96 Z" fill="#6e5a58"/>
+${Array.from({ length: 10 }, (_, i) => { const y = 118 + i * 14; const x = 182 + ((y - 96) * 98) / 168 - 26 - i; return `<path d="M${x.toFixed(1)} ${y} l${(10 + i).toFixed(1)} ${(6 + i * 0.6).toFixed(1)}" stroke-width="1.8" stroke-opacity="0.7"/>`; }).join('')}
+<path d="M20 264 L118 96 L182 96 L280 264 Z" fill="none" stroke-width="${SW}"/>
+<ellipse cx="150" cy="96" rx="32" ry="8" fill="#e0532a" stroke-width="3.5"/>
+<path d="M134 98 C130 130 142 150 128 190 C124 204 132 214 126 230" fill="none" stroke="#e0532a" stroke-width="7"/><path d="M134 98 C130 130 142 150 128 190" fill="none" stroke="#f8c23d" stroke-width="2.5"/>
+<path d="M164 100 C170 128 160 150 172 176" fill="none" stroke="#e0532a" stroke-width="6"/>
+<path d="M140 84 C120 60 150 50 136 28 C160 36 170 20 160 6 C186 20 178 44 196 50 C180 62 170 70 160 84 Z" fill="#7a7480" fill-opacity="0.8" stroke-width="3"/>`,
+  },
+  {
+    id: 'r-navire', name: 'Navire', category: 'region', tags: ['navire', 'bateau', 'mer', 'voilier', 'région'], w: 1, h: 1,
+    body: ship(50, 70, 1.1),
+  },
+  {
+    id: 'r-rose-vents', name: 'Rose des vents', category: 'region', tags: ['rose des vents', 'boussole', 'nord', 'décor', 'région'], w: 3, h: 3,
+    body: (() => {
+      const pt = (a: number, r: number) => `${(150 + Math.sin(a) * r).toFixed(1)} ${(150 - Math.cos(a) * r).toFixed(1)}`;
+      let o = `<circle cx="150" cy="150" r="104" fill="#f4ead2" fill-opacity="0.5" stroke-width="3"/><circle cx="150" cy="150" r="96" fill="none" stroke-width="1.5"/>`;
+      for (let i = 0; i < 32; i++) {
+        const a = (i / 32) * Math.PI * 2;
+        o += `<path d="M${pt(a, 96)} L${pt(a, i % 4 === 0 ? 86 : 91)}" stroke-width="1.5"/>`;
+      }
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
+        o += `<path d="M150 150 L${pt(a - 0.12, 30)} L${pt(a, 64)} Z" fill="#b8a27a" stroke-width="2"/><path d="M150 150 L${pt(a + 0.12, 30)} L${pt(a, 64)} Z" fill="#f4ead2" stroke-width="2"/>`;
+      }
+      for (let i = 0; i < 4; i++) {
+        const a = (i / 4) * Math.PI * 2;
+        o += `<path d="M150 150 L${pt(a - 0.2, 26)} L${pt(a, 92)} Z" fill="${i === 0 ? '#9b2f2f' : '#4a3a2a'}" stroke-width="2.5"/><path d="M150 150 L${pt(a + 0.2, 26)} L${pt(a, 92)} Z" fill="#f4ead2" stroke-width="2.5"/>`;
+      }
+      o += `<circle cx="150" cy="150" r="8" fill="#c9a24a" stroke-width="2.5"/>`;
+      o += `<text x="150" y="38" text-anchor="middle" font-family="Georgia, serif" font-size="28" font-weight="bold" fill="#4a2a1c" stroke="none">N</text>`;
+      return o;
+    })(),
+  },
   // ─── Lumières ───
   {
     id: 'torche', name: 'Torche murale', category: 'lumieres', tags: ['torche', 'lumière'], w: 1, h: 1,
@@ -1191,6 +1478,28 @@ export const BUILTIN_ASSETS: AssetDef[] = SOURCES.map((s) => ({
   url: svg(s.w, s.h, s.body),
 }));
 
+/** Jeux d'objets du pinceau de semis */
+export interface ScatterSet {
+  id: string;
+  name: string;
+  assets: string[];
+  /** écart moyen entre deux objets, en cases (à densité 1) */
+  spacing: number;
+  /** rotation libre (vue de dessus) ; sinon les symboles restent droits */
+  rotate: boolean;
+}
+
+export const SCATTER_SETS: ScatterSet[] = [
+  { id: 'feuillus', name: 'Forêt de feuillus', assets: ['r-feuillu-1', 'r-feuillu-2', 'r-feuillu-3'], spacing: 0.62, rotate: false },
+  { id: 'coniferes', name: 'Forêt de conifères', assets: ['r-sapin-1', 'r-sapin-2'], spacing: 0.55, rotate: false },
+  { id: 'montagnes', name: 'Montagnes', assets: ['r-montagne-1', 'r-montagne-2', 'r-montagne-3'], spacing: 1.25, rotate: false },
+  { id: 'pics', name: 'Pics enneigés', assets: ['r-pic-1', 'r-pic-2', 'r-montagne-3'], spacing: 1.25, rotate: false },
+  { id: 'collines', name: 'Collines', assets: ['r-colline-1', 'r-colline-2'], spacing: 1.2, rotate: false },
+  { id: 'marais', name: 'Marais', assets: ['r-roseaux'], spacing: 0.75, rotate: false },
+  { id: 'bois', name: 'Bois (carte de combat)', assets: ['arbre', 'sapin', 'buisson', 'arbuste-fleuri'], spacing: 2.1, rotate: true },
+  { id: 'rocaille', name: 'Rochers (carte de combat)', assets: ['rocher', 'cailloux', 'herbes-hautes', 'fleurs'], spacing: 1.1, rotate: true },
+];
+
 export const TERRAIN_TEXTURES: TerrainTextureDef[] = [
   { id: 'grass', name: 'Herbe', color: '#8fae4f' },
   { id: 'dirt', name: 'Terre', color: '#b89a72' },
@@ -1201,6 +1510,11 @@ export const TERRAIN_TEXTURES: TerrainTextureDef[] = [
   { id: 'sand', name: 'Sable', color: '#dcc690' },
   { id: 'water', name: 'Eau', color: '#5d8fb0' },
   { id: 'snow', name: 'Neige', color: '#eef2f5' },
+  { id: 'ocean', name: 'Mer profonde', color: '#3f7e9c' },
+  { id: 'marsh', name: 'Marais', color: '#7f8c52' },
+  { id: 'desert', name: 'Désert', color: '#e2c07f' },
+  { id: 'plains', name: 'Prairie', color: '#bfc277' },
+  { id: 'parchment', name: 'Parchemin', color: '#e8d8b0' },
   { id: 'cave', name: 'Roche de grotte', color: '#6b6560' },
 ];
 
@@ -1212,5 +1526,6 @@ export const CATEGORY_LABELS: Record<AssetDef['category'], string> = {
   batiments: 'Bâtiments',
   donjon: 'Donjon',
   lumieres: 'Lumières',
+  region: 'Région',
   perso: 'Mes assets',
 };

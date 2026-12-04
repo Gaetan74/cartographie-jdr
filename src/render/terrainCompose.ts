@@ -280,7 +280,7 @@ export function drawTerrainRegion(ctx: CanvasRenderingContext2D, terrain: Terrai
       c.fillStyle = color;
       c.fillRect(ox, oy, pxW, pxH);
     };
-    const isWater = layer.textureId === 'water';
+    const isWater = layer.textureId === 'water' || layer.textureId === 'ocean';
     // l'eau a une berge : un liseré d'encre, puis de l'eau claire sur les bords
     paint((c) => fillPattern(c, layer.textureId, ppc, ox, oy, pxW, pxH), shape(0));
     if (isWater) {

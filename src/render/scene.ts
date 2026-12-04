@@ -5,6 +5,8 @@ import type { AssetDef, Layer, Level, MapDoc, Vec2, Wall, WallStyle } from '../m
 import { assetTexture, cachedAssetTexture } from './assetTextures';
 import { drawWallDecor } from './wallDecor';
 import { drawCliff } from './cliffDecor';
+import { drawPath } from './pathDecor';
+import { buildLabel, labelFontsReady } from './labelDecor';
 import { drawTerrainRegion, terrainDiff, type CellRect } from './terrainCompose';
 
 /** Unités du monde Pixi par case */
@@ -37,6 +39,8 @@ interface LayerNode {
   ao?: Graphics;
   cliffShadow?: Graphics;
   cliffs?: Graphics;
+  paths?: Graphics;
+  labels?: Container;
   walls?: Graphics;
   openings?: Graphics;
   objects?: Map<string, Sprite>;
@@ -107,7 +111,7 @@ export class MapScene {
   private ambiance: Container | null = null;
   private nodes = new Map<string, LayerNode>();
   private last: Partial<{
-    terrain: unknown; walls: unknown; cliffs: unknown; openings: unknown; objects: unknown; lights: unknown; notes: unknown;
+    terrain: unknown; walls: unknown; cliffs: unknown; paths: unknown; labels: unknown; openings: unknown; objects: unknown; lights: unknown; notes: unknown;
     layers: unknown; mode: string; w: number; h: number; showGrid: boolean; gridWidth: number; markers: boolean; ambiance: boolean;
   }> = {};
   private destroyed = false;
@@ -116,6 +120,12 @@ export class MapScene {
 
   constructor(private readonly withTerrain = true) {
     this.root.sortableChildren = false;
+    // les textes sont redessinés quand leur police finit de charger
+    labelFontsReady.then(() => {
+      if (this.destroyed) return;
+      this.last.labels = undefined;
+      this.onAsyncChange?.();
+    });
   }
 
   update(doc: MapDoc, level: Level, opts: SceneOptions) {
@@ -128,7 +138,9 @@ export class MapScene {
       this.drawTerrain(doc, level, opts.terrainPpc, sizeChanged ? undefined : (L.terrain as Level['terrain'] | undefined));
     if (L.walls !== level.walls || L.openings !== level.openings || modeChanged || L.layers !== level.layers)
       this.drawWalls(level, opts.mode);
+    if (L.paths !== level.paths || L.layers !== level.layers) this.drawPaths(level);
     if (L.cliffs !== level.cliffs || L.layers !== level.layers) this.drawCliffs(level);
+    if (L.labels !== level.labels || L.layers !== level.layers) this.drawLabels(level);
     if (L.objects !== level.objects || L.layers !== level.layers) this.syncObjects(level, opts);
     if (L.lights !== level.lights || L.layers !== level.layers || L.markers !== opts.editorMarkers) this.drawLights(level, opts);
     if (L.notes !== level.notes || L.layers !== level.layers || modeChanged) this.drawNotes(level, opts.mode);
@@ -136,7 +148,7 @@ export class MapScene {
     if (sizeChanged || L.ambiance !== opts.ambiance) this.drawAmbiance(doc, opts.ambiance);
 
     Object.assign(L, {
-      terrain: level.terrain, walls: level.walls, cliffs: level.cliffs, openings: level.openings, objects: level.objects,
+      terrain: level.terrain, walls: level.walls, cliffs: level.cliffs, paths: level.paths, labels: level.labels, openings: level.openings, objects: level.objects,
       lights: level.lights, notes: level.notes, layers: level.layers, mode: opts.mode,
       w: doc.width, h: doc.height, showGrid: opts.showGrid, gridWidth: opts.gridWidth, markers: opts.editorMarkers,
       ambiance: opts.ambiance,
@@ -152,6 +164,8 @@ export class MapScene {
     const keep = new Set(layers.map((l) => l.id));
     for (const [id, node] of this.nodes) {
       if (!keep.has(id)) {
+        // le terrain survit au changement de carte : on le détache avant de détruire le calque
+        if (this.terrainRoot.parent === node.container) node.container.removeChild(this.terrainRoot);
         node.container.destroy({ children: true });
         this.nodes.delete(id);
       }
@@ -517,6 +531,38 @@ export class MapScene {
       node.cliffShadow!.clear();
       node.cliffs.clear();
       for (const c of cliffs) drawCliff(node.cliffs, node.cliffShadow!, c, CELL);
+    }
+  }
+
+  private drawPaths(level: Level) {
+    for (const layer of level.layers) {
+      const node = this.node(layer.id);
+      if (!node) continue;
+      const paths = level.paths.filter((p) => p.layerId === layer.id);
+      if (!node.paths) {
+        if (!paths.length) continue;
+        node.paths = new Graphics();
+        // juste au-dessus du terrain, sous les falaises et les objets
+        const at = this.terrainRoot.parent === node.container ? 1 : 0;
+        node.container.addChildAt(node.paths, at);
+      }
+      node.paths.clear();
+      // routes d'abord : une rivière passe par-dessus (le pont est un objet)
+      const order = { trail: 0, road: 1, river: 2 } as const;
+      for (const p of [...paths].sort((a, b) => order[a.kind] - order[b.kind])) drawPath(node.paths, p, CELL);
+    }
+  }
+
+  private drawLabels(level: Level) {
+    for (const node of this.nodes.values()) node.labels?.removeChildren().forEach((c) => c.destroy({ children: true }));
+    for (const label of level.labels) {
+      const node = this.node(label.layerId);
+      if (!node) continue;
+      if (!node.labels) {
+        node.labels = new Container({ label: 'labels' });
+        node.container.addChild(node.labels);
+      }
+      node.labels.addChild(buildLabel(label, CELL));
     }
   }
 

@@ -188,3 +188,41 @@ test('falaise : tracer, inverser, annuler', async ({ page }) => {
   expect(lv.cliffs).toHaveLength(0);
   expect(errors).toEqual([]);
 });
+
+test('carte de région : rivière, semis de montagnes, texte', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await open(page);
+  // tracé : une rivière
+  await page.keyboard.press('p');
+  await drag(page, [3, 3], [12, 9], 15);
+  let lv = await level(page);
+  expect(lv.paths).toHaveLength(1);
+  expect(lv.paths[0].kind).toBe('river');
+
+  // semis de montagnes : plusieurs symboles, rangés du haut vers le bas
+  await page.keyboard.press('s');
+  await page.evaluate(() => {
+    const s = window.__carto.store.getState();
+    s.set({ scatter: { ...s.scatter, setId: 'montagnes', radius: 3, density: 1 } });
+  });
+  await drag(page, [15, 5], [22, 8], 10);
+  lv = await level(page);
+  const mountains = lv.objects.filter((o: any) => o.assetId.startsWith('r-montagne'));
+  expect(mountains.length).toBeGreaterThan(3);
+  const ys = mountains.map((o: any) => o.position.y);
+  expect([...ys].sort((a, b) => a - b)).toEqual(ys);
+  // un seul geste = une seule annulation
+  await page.keyboard.press('Control+z');
+  lv = await level(page);
+  expect(lv.objects.filter((o: any) => o.assetId.startsWith('r-montagne'))).toHaveLength(0);
+
+  // texte : posé, renommé dans le panneau
+  await page.keyboard.press('t');
+  await click(page, 10, 14);
+  await page.locator('[data-label-input]').fill('Val de Brume');
+  lv = await level(page);
+  expect(lv.labels).toHaveLength(1);
+  expect(lv.labels[0].text).toBe('Val de Brume');
+  expect(errors).toEqual([]);
+});

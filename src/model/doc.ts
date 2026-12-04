@@ -14,6 +14,7 @@ export const DEFAULT_LAYERS: { kind: LayerKind; name: string; playerVisible: boo
   { kind: 'objects', name: 'Objets', playerVisible: true },
   { kind: 'lights', name: 'Lumières', playerVisible: true },
   { kind: 'walls', name: 'Murs et portes', playerVisible: true },
+  { kind: 'labels', name: 'Textes', playerVisible: true },
   { kind: 'notes', name: 'Notes MJ', playerVisible: false },
 ];
 
@@ -33,6 +34,8 @@ export function createLevel(name = 'Rez-de-chaussée'): Level {
     terrain: { baseTextureId: 'grass', layers: [] },
     walls: [],
     cliffs: [],
+    paths: [],
+    labels: [],
     openings: [],
     objects: [],
     lights: [],
@@ -82,13 +85,22 @@ export function normalizeDoc(raw: unknown): MapDoc {
   }
   const levels = d.levels.map((lv) => {
     const base = createLevel(lv.name);
+    let layers = lv.layers?.length ? lv.layers : base.layers;
+    // cartes plus anciennes : le calque des textes n'existait pas
+    if (!layers.some((l) => l.kind === 'labels')) {
+      const labels = base.layers.find((l) => l.kind === 'labels')!;
+      const notesAt = layers.findIndex((l) => l.kind === 'notes');
+      layers = notesAt < 0 ? [...layers, labels] : [...layers.slice(0, notesAt), labels, ...layers.slice(notesAt)];
+    }
     return {
       ...base,
       ...lv,
-      layers: lv.layers?.length ? lv.layers : base.layers,
+      layers,
       terrain: lv.terrain ?? base.terrain,
       walls: lv.walls ?? [],
       cliffs: lv.cliffs ?? [],
+      paths: lv.paths ?? [],
+      labels: lv.labels ?? [],
       openings: lv.openings ?? [],
       objects: lv.objects ?? [],
       lights: lv.lights ?? [],

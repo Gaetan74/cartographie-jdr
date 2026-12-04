@@ -3,6 +3,7 @@ import type { Level, MapDoc } from '../model/types';
 import { getAsset } from '../state/assets';
 import { assetTexture } from '../render/assetTextures';
 import { CELL, MapScene } from '../render/scene';
+import { labelFontsReady } from '../render/labelDecor';
 import { composeTerrain } from '../render/terrainCompose';
 
 export interface ImageExportOptions {
@@ -71,6 +72,7 @@ export async function exportLevelImage(
     }),
   );
 
+  await labelFontsReady;
   const scene = new MapScene(false);
   scene.update(doc, level, {
     mode: opts.mode,

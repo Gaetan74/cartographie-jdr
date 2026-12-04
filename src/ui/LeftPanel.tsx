@@ -1,5 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
-import { BUILTIN_ASSETS, CATEGORY_LABELS, TERRAIN_TEXTURES } from '../assets/builtin';
+import { BUILTIN_ASSETS, CATEGORY_LABELS, SCATTER_SETS, TERRAIN_TEXTURES } from '../assets/builtin';
+import { LABEL_STYLE_NAMES } from '../render/labelDecor';
+import type { LabelStyle, PathKind } from '../model/types';
 import { deleteUserAsset } from '../io/db';
 import { importImages } from '../io/actions';
 import type { AssetCategory } from '../model/types';
@@ -132,6 +134,102 @@ function CliffOptions() {
   );
 }
 
+const PATH_NAMES: [PathKind, string][] = [
+  ['river', 'Rivière'],
+  ['road', 'Route'],
+  ['trail', 'Sentier'],
+];
+
+function PathOptions() {
+  const kind = useEditor((s) => s.pathKind);
+  const widths = useEditor((s) => s.pathWidth);
+  const set = useEditor.getState().set;
+  const max = kind === 'trail' ? 0.4 : 4;
+  const min = kind === 'trail' ? 0.04 : 0.2;
+  return (
+    <div className="panel-section">
+      <div className="panel-title">Rivières, routes et sentiers</div>
+      <div className="segmented" role="group" aria-label="Type de tracé">
+        {PATH_NAMES.map(([id, label]) => (
+          <button key={id} aria-pressed={kind === id} onClick={() => set({ pathKind: id })} style={{ flex: 1 }}>
+            {label}
+          </button>
+        ))}
+      </div>
+      <Slider
+        label={kind === 'river' ? 'Largeur à l\'embouchure' : 'Largeur'}
+        min={min}
+        max={max}
+        step={kind === 'trail' ? 0.02 : 0.1}
+        value={widths[kind]}
+        format={(v) => v.toFixed(2)}
+        onChange={(v) => set({ pathWidth: { ...widths, [kind]: v } })}
+      />
+      <p className="hint">
+        {kind === 'river'
+          ? 'Trace depuis la source : la rivière s\'élargit en descendant. Finis-la dans un lac ou la mer peints au pinceau « Eau ».'
+          : kind === 'road'
+            ? 'Une route de terre avec ses ornières. Pose un pont (bibliothèque) là où elle croise une rivière.'
+            : 'Un sentier en pointillés, comme sur les cartes anciennes.'}
+      </p>
+    </div>
+  );
+}
+
+function ScatterOptions() {
+  const sc = useEditor((s) => s.scatter);
+  const setSc = (p: Partial<typeof sc>) => useEditor.getState().set({ scatter: { ...sc, ...p } });
+  const thumb = (id: string) => BUILTIN_ASSETS.find((a) => a.id === id)?.url;
+  return (
+    <div className="panel-section">
+      <div className="panel-title">Semis</div>
+      <div className="swatches" role="group" aria-label="Que semer ?">
+        {SCATTER_SETS.map((set) => (
+          <button
+            key={set.id}
+            className="swatch"
+            aria-pressed={!sc.erase && sc.setId === set.id}
+            onClick={() => setSc({ setId: set.id, erase: false })}
+            title={set.name}
+            style={{ background: '#e9dfc6', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+          >
+            <img src={thumb(set.assets[0])} alt="" style={{ width: '70%', height: '70%', objectFit: 'contain', pointerEvents: 'none' }} />
+            <span>{set.name}</span>
+          </button>
+        ))}
+      </div>
+      <label className="field">
+        <span>Gomme</span>
+        <input type="checkbox" checked={sc.erase} onChange={(e) => setSc({ erase: e.target.checked })} />
+      </label>
+      <Slider label="Taille du pinceau" min={0.5} max={8} step={0.5} value={sc.radius} format={(v) => `${v}`} onChange={(radius) => setSc({ radius })} />
+      <Slider label="Densité" min={0.2} max={1.6} step={0.1} value={sc.density} format={(v) => `${Math.round(v * 100)} %`} onChange={(density) => setSc({ density })} />
+      <Slider label="Taille des objets" min={0.5} max={2} step={0.1} value={sc.scale} format={(v) => `×${v.toFixed(1)}`} onChange={(scale) => setSc({ scale })} />
+      <p className="hint">Chaque coup de pinceau sème des objets variés (taille, sens). Les montagnes se rangent toutes seules : celles du bas passent devant.</p>
+    </div>
+  );
+}
+
+function LabelOptions() {
+  const style = useEditor((s) => s.labelStyle);
+  const size = useEditor((s) => s.labelSize);
+  const set = useEditor.getState().set;
+  return (
+    <div className="panel-section">
+      <div className="panel-title">Textes</div>
+      <div className="segmented" role="group" aria-label="Style de texte" style={{ flexDirection: 'column' }}>
+        {(Object.keys(LABEL_STYLE_NAMES) as LabelStyle[]).map((id) => (
+          <button key={id} aria-pressed={style === id} onClick={() => set({ labelStyle: id })}>
+            {LABEL_STYLE_NAMES[id]}
+          </button>
+        ))}
+      </div>
+      <Slider label="Taille" min={0.2} max={4} step={0.1} value={size} format={(v) => v.toFixed(1)} onChange={(labelSize) => set({ labelSize })} />
+      <p className="hint">Clique sur la carte pour poser un texte. Tu peux ensuite le tourner et le courber le long d'une côte ou d'une rivière.</p>
+    </div>
+  );
+}
+
 function DoorOptions() {
   const kind = useEditor((s) => s.openingKind);
   const width = useEditor((s) => s.openingWidth);
@@ -166,7 +264,7 @@ function DoorOptions() {
   );
 }
 
-const CATEGORIES: (AssetCategory | 'all')[] = ['all', 'mobilier', 'paysage', 'ponts', 'batiments', 'donjon', 'lumieres', 'perso'];
+const CATEGORIES: (AssetCategory | 'all')[] = ['all', 'region', 'mobilier', 'paysage', 'ponts', 'batiments', 'donjon', 'lumieres', 'perso'];
 
 function Library() {
   const [query, setQuery] = useState('');
@@ -293,6 +391,9 @@ export function LeftPanel() {
       {tool === 'wall' && <WallOptions />}
       {tool === 'door' && <DoorOptions />}
       {tool === 'cliff' && <CliffOptions />}
+      {tool === 'path' && <PathOptions />}
+      {tool === 'scatter' && <ScatterOptions />}
+      {tool === 'label' && <LabelOptions />}
       <Library />
     </aside>
   );

@@ -2,6 +2,8 @@ import { dist, distanceToWall, openingGeometry } from '../model/geometry';
 import type { AssetDef, Layer, Level, PlacedObject, Vec2 } from '../model/types';
 import type { SelectionRef } from '../state/store';
 import { distanceToCliff } from '../render/cliffDecor';
+import { distanceToPath } from '../render/pathDecor';
+import { pointInLabel } from '../render/labelDecor';
 
 /** Le point est-il dans l'empreinte (tournée) de l'objet ? */
 export function pointInObject(o: PlacedObject, asset: AssetDef | undefined, p: Vec2): boolean {
@@ -36,6 +38,10 @@ export function hitTest(
     const n = level.notes[i];
     if (ok(n.layerId) && dist(n.position, p) <= Math.max(0.25, tolerance)) return { kind: 'note', id: n.id };
   }
+  for (let i = level.labels.length - 1; i >= 0; i--) {
+    const l = level.labels[i];
+    if (ok(l.layerId) && pointInLabel(l, p)) return { kind: 'label', id: l.id };
+  }
   for (let i = level.lights.length - 1; i >= 0; i--) {
     const l = level.lights[i];
     if (ok(l.layerId) && dist(l.position, p) <= Math.max(0.3, tolerance)) return { kind: 'light', id: l.id };
@@ -64,6 +70,10 @@ export function hitTest(
     const c = level.cliffs[i];
     if (ok(c.layerId) && distanceToCliff(c, p) <= Math.max(c.height * 0.6, tolerance)) return { kind: 'cliff', id: c.id };
   }
+  for (let i = level.paths.length - 1; i >= 0; i--) {
+    const c = level.paths[i];
+    if (ok(c.layerId) && distanceToPath(c, p) <= Math.max(c.width * 0.6, tolerance)) return { kind: 'path', id: c.id };
+  }
   return null;
 }
 
@@ -79,6 +89,8 @@ export function itemsInRect(level: Level, a: Vec2, b: Vec2, mode: 'gm' | 'player
   for (const o of level.objects) if (ok(o.layerId) && inside(o.position)) out.push({ kind: 'object', id: o.id });
   for (const w of level.walls) if (ok(w.layerId) && w.points.every(inside)) out.push({ kind: 'wall', id: w.id });
   for (const c of level.cliffs) if (ok(c.layerId) && c.points.every(inside)) out.push({ kind: 'cliff', id: c.id });
+  for (const c of level.paths) if (ok(c.layerId) && c.points.every(inside)) out.push({ kind: 'path', id: c.id });
+  for (const l of level.labels) if (ok(l.layerId) && inside(l.position)) out.push({ kind: 'label', id: l.id });
   for (const l of level.lights) if (ok(l.layerId) && inside(l.position)) out.push({ kind: 'light', id: l.id });
   for (const n of level.notes) if (ok(n.layerId) && inside(n.position)) out.push({ kind: 'note', id: n.id });
   return out;

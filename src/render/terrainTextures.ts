@@ -297,6 +297,127 @@ const generators: Record<string, (ctx: CanvasRenderingContext2D) => void> = {
       });
     }
   },
+  ocean(ctx) {
+    watercolor(ctx, hex('#5f9fb4'), hex('#2a5f80'), 63, 0.9);
+    // vaguelettes à la plume, comme sur les cartes marines anciennes
+    const r = rng(37);
+    ctx.strokeStyle = 'rgba(225,242,248,0.55)';
+    ctx.lineWidth = 1.6;
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 46; i++) {
+      const x = r() * TILE_PX;
+      const y = r() * TILE_PX;
+      const w = 9 + r() * 7;
+      wrapped((dx, dy) => {
+        ctx.beginPath();
+        ctx.moveTo(x + dx, y + dy);
+        ctx.quadraticCurveTo(x + dx + w * 0.5, y + dy - w * 0.45, x + dx + w, y + dy);
+        ctx.quadraticCurveTo(x + dx + w * 1.5, y + dy - w * 0.45, x + dx + w * 2, y + dy);
+        ctx.stroke();
+      });
+    }
+  },
+  marsh(ctx) {
+    watercolor(ctx, hex('#9aa766'), hex('#5f6f3f'), 67, 1);
+    const r = rng(41);
+    // flaques d'eau trouble
+    for (let i = 0; i < 26; i++) {
+      const x = r() * TILE_PX;
+      const y = r() * TILE_PX;
+      const w = 10 + r() * 22;
+      const h = 4 + r() * 7;
+      wrapped((dx, dy) => {
+        ctx.beginPath();
+        ctx.ellipse(x + dx, y + dy, w, h, 0, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(90,130,135,0.55)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(40,50,30,0.5)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      });
+    }
+    // touffes de joncs
+    ctx.strokeStyle = 'rgba(45,58,26,0.7)';
+    ctx.lineWidth = 1.4;
+    for (let i = 0; i < 120; i++) {
+      const x = r() * TILE_PX;
+      const y = r() * TILE_PX;
+      const s = 4 + r() * 5;
+      wrapped((dx, dy) => {
+        ctx.beginPath();
+        for (const a of [-0.35, 0, 0.35]) {
+          ctx.moveTo(x + dx, y + dy);
+          ctx.lineTo(x + dx + Math.sin(a) * s, y + dy - Math.cos(a) * s * 1.6);
+        }
+        ctx.stroke();
+      });
+    }
+  },
+  desert(ctx) {
+    watercolor(ctx, hex('#eed6a0'), hex('#cfa565'), 73, 0.8);
+    // crêtes de dunes : arcs fins, ombre d'un côté
+    const r = rng(43);
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 40; i++) {
+      const x = r() * TILE_PX;
+      const y = r() * TILE_PX;
+      const w = 30 + r() * 40;
+      wrapped((dx, dy) => {
+        ctx.beginPath();
+        ctx.moveTo(x + dx - w / 2, y + dy);
+        ctx.quadraticCurveTo(x + dx, y + dy - w * 0.28, x + dx + w / 2, y + dy);
+        ctx.strokeStyle = 'rgba(120,82,40,0.45)';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(x + dx - w / 2 + 4, y + dy + 3);
+        ctx.quadraticCurveTo(x + dx, y + dy - w * 0.2, x + dx + w / 2 - 4, y + dy + 3);
+        ctx.strokeStyle = 'rgba(255,240,205,0.5)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      });
+    }
+  },
+  plains(ctx) {
+    watercolor(ctx, hex('#d2d48c'), hex('#a3ab5c'), 77, 0.8);
+    const r = rng(47);
+    ctx.strokeStyle = 'rgba(90,100,40,0.4)';
+    ctx.lineWidth = 1.1;
+    for (let i = 0; i < 160; i++) {
+      const x = r() * TILE_PX;
+      const y = r() * TILE_PX;
+      wrapped((dx, dy) => {
+        ctx.beginPath();
+        ctx.moveTo(x + dx - 2, y + dy);
+        ctx.lineTo(x + dx, y + dy - 4);
+        ctx.lineTo(x + dx + 2, y + dy);
+        ctx.stroke();
+      });
+    }
+  },
+  parchment(ctx) {
+    watercolor(ctx, hex('#f1e5c6'), hex('#d8c294'), 79, 0.7);
+    const r = rng(53);
+    // fibres et petites taches du papier
+    ctx.strokeStyle = 'rgba(120,90,50,0.12)';
+    ctx.lineWidth = 1;
+    for (let i = 0; i < 140; i++) {
+      const x = r() * TILE_PX;
+      const y = r() * TILE_PX;
+      inkLine(ctx, x, y, x + (r() - 0.5) * 30, y + (r() - 0.5) * 10, r, 2);
+    }
+    for (let i = 0; i < 8; i++) {
+      const x = r() * TILE_PX;
+      const y = r() * TILE_PX;
+      const rad = 6 + r() * 18;
+      ctx.fillStyle = 'rgba(150,110,60,0.07)';
+      wrapped((dx, dy) => {
+        ctx.beginPath();
+        ctx.arc(x + dx, y + dy, rad, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    }
+  },
   snow(ctx) {
     watercolor(ctx, hex('#f6f8fa'), hex('#cdd8e4'), 71, 0.6);
   },

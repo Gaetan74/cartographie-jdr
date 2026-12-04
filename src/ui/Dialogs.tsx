@@ -33,12 +33,40 @@ function Dialog({ title, onClose, children, labelledBy = 'dlg-title' }: { title:
 
 export function NewMapDialog({ onClose }: { onClose: () => void }) {
   const [name, setName] = useState('Nouvelle carte');
+  const [kind, setKind] = useState<'battle' | 'region'>('battle');
   const [width, setWidth] = useState(30);
   const [height, setHeight] = useState(20);
   const [base, setBase] = useState('grass');
   const valid = width >= 4 && height >= 4 && width <= 200 && height <= 200;
+  const pickKind = (k: 'battle' | 'region') => {
+    setKind(k);
+    if (k === 'region') {
+      setWidth(60);
+      setHeight(40);
+      setBase('plains');
+      if (name === 'Nouvelle carte') setName('Nouvelle région');
+    } else {
+      setWidth(30);
+      setHeight(20);
+      setBase('grass');
+      if (name === 'Nouvelle région') setName('Nouvelle carte');
+    }
+  };
   return (
     <Dialog title="Nouvelle carte" onClose={onClose}>
+      <div className="segmented" role="group" aria-label="Type de carte">
+        <button aria-pressed={kind === 'battle'} onClick={() => pickKind('battle')} style={{ flex: 1 }}>
+          Carte de combat
+        </button>
+        <button aria-pressed={kind === 'region'} onClick={() => pickKind('region')} style={{ flex: 1 }}>
+          Carte de région
+        </button>
+      </div>
+      <p className="hint">
+        {kind === 'battle'
+          ? 'Une case = 1,5 m : donjons, tavernes, villages, combats.'
+          : 'Une case = 5 km : royaumes, forêts, chaînes de montagnes, fleuves. Sans grille de combat.'}
+      </p>
       <label className="field">
         <span>Nom</span>
         <input type="text" value={name} onChange={(e) => setName(e.target.value)} style={{ width: 260 }} />
@@ -71,7 +99,7 @@ export function NewMapDialog({ onClose }: { onClose: () => void }) {
           className="primary"
           disabled={!valid}
           onClick={async () => {
-            await newMap({ name: name.trim() || 'Nouvelle carte', width, height, base });
+            await newMap({ name: name.trim() || 'Nouvelle carte', width, height, base, region: kind === 'region' });
             onClose();
           }}
         >

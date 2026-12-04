@@ -11,6 +11,9 @@ export const editorRef: { current: EditorView | null } = { current: null };
 const HINTS: Record<string, [string, string]> = {
   select: ['Sélection', 'Clic pour choisir · glisser pour déplacer · R tourner · F miroir · Suppr effacer · Ctrl+D dupliquer'],
   wall: ['Murs', 'Glisse pour une pièce · clics successifs pour un mur libre (Entrée pour finir) · Maj = sans aimant'],
+  path: ['Rivières et routes', 'Glisse pour tracer · une rivière part de sa source et s\'élargit vers l\'aval · F (sélection) inverse le sens'],
+  scatter: ['Semis', 'Peins une forêt, une chaîne de montagnes… · coche Gomme pour en retirer'],
+  label: ['Textes', 'Clique pour poser un nom de lieu, puis tape-le dans le panneau de droite'],
   cliff: ['Falaises et relief', 'Glisse pour tracer le bord du haut : la paroi tombe à droite du sens de tracé · boucle = plateau · F inverse le côté bas'],
   door: ['Portes et fenêtres', 'Clique sur un mur : l\'ouverture le coupe toute seule'],
   terrain: ['Pinceau de terrain', 'Peins en glissant · les textures se fondent entre elles'],

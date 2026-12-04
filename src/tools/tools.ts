@@ -1,4 +1,7 @@
 import type { Graphics } from 'pixi.js';
+import type { Draft } from 'immer';
+import { SCATTER_SETS } from '../assets/builtin';
+import { labelExtent } from '../render/labelDecor';
 import { uid, layerOfKind } from '../model/doc';
 import {
   dist,
@@ -291,6 +294,231 @@ function createCliffTool(): Tool {
   };
 }
 
+// ─── Tracés : rivières, routes, sentiers ─────────────────────────────────
+function createPathTool(): Tool {
+  let stroke: Vec2[] | null = null;
+  let hover: Vec2 | null = null;
+  let pixel = 0.01;
+
+  const commit = () => {
+    const pts = stroke;
+    stroke = null;
+    if (!pts || pts.length < 2) return;
+    let total = 0;
+    for (let i = 1; i < pts.length; i++) total += dist(pts[i], pts[i - 1]);
+    if (total < 0.5) return;
+    const simple = simplify(pts, 0.05);
+    // rivière et route sous les objets ; un sentier aussi
+    const layer = targetLayer(level(), ['terrain', 'floor']);
+    if (!layer) return;
+    const { pathKind, pathWidth } = st();
+    const id = uid('pa');
+    st().edit((lv) => {
+      lv.paths.push({
+        id,
+        layerId: layer.id,
+        points: simple.map((p) => ({ x: Math.round(p.x * 100) / 100, y: Math.round(p.y * 100) / 100 })),
+        kind: pathKind,
+        width: pathWidth[pathKind],
+      });
+    });
+  };
+
+  return {
+    id: 'path',
+    cursor: 'crosshair',
+    down(e) {
+      pixel = e.pixel;
+      if (e.button !== 0) return;
+      stroke = [{ ...e.p }];
+    },
+    move(e, pressed) {
+      pixel = e.pixel;
+      hover = { ...e.p };
+      if (!stroke || !pressed) return;
+      if (dist(e.p, stroke[stroke.length - 1]) >= 0.2) stroke.push({ ...e.p });
+    },
+    up(e) {
+      if (!stroke) return;
+      if (dist(e.p, stroke[stroke.length - 1]) > 0.05) stroke.push({ ...e.p });
+      commit();
+    },
+    key(e) {
+      if (e.key === 'Escape' && stroke) {
+        stroke = null;
+        return true;
+      }
+      return false;
+    },
+    overlay(g) {
+      if (stroke && stroke.length > 1) {
+        g.moveTo(W(stroke[0].x), W(stroke[0].y));
+        for (const p of stroke.slice(1)) g.lineTo(W(p.x), W(p.y));
+        const w = st().pathWidth[st().pathKind];
+        g.stroke({ width: Math.max(3 * pixel * CELL, W(w)), color: ACCENT, alpha: 0.45, cap: 'round', join: 'round' });
+      }
+      if (hover) crosshair(g, hover, pixel);
+    },
+    reset() {
+      stroke = null;
+      hover = null;
+    },
+  };
+}
+
+// ─── Semis : forêts, montagnes… au pinceau ───────────────────────────────
+const scatterRand = (() => {
+  let a = 0x2545f491;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), a | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+})();
+
+const SCATTER_ASSETS = new Set(SCATTER_SETS.flatMap((s) => s.assets));
+
+/** Les symboles vus de côté se recouvrent du haut vers le bas : on les range par y */
+function sortScattered(lv: Draft<Level>) {
+  const slots: number[] = [];
+  lv.objects.forEach((o, i) => {
+    if (SCATTER_ASSETS.has(o.assetId) && getAsset(o.assetId)?.category === 'region') slots.push(i);
+  });
+  const items = slots.map((i) => lv.objects[i]).sort((a, b) => a.position.y - b.position.y);
+  slots.forEach((slot, k) => (lv.objects[slot] = items[k]));
+}
+
+function createScatterTool(): Tool {
+  let hover: Vec2 | null = null;
+  let last: Vec2 | null = null;
+  let pixel = 0.01;
+
+  const dab = (p: Vec2) => {
+    const { scatter, doc } = st();
+    const set = SCATTER_SETS.find((s) => s.id === scatter.setId) ?? SCATTER_SETS[0];
+    const R = scatter.radius;
+    if (scatter.erase) {
+      st().edit((lv) => {
+        lv.objects = lv.objects.filter((o) => !(SCATTER_ASSETS.has(o.assetId) && dist(o.position, p) <= R));
+      });
+      return;
+    }
+    const layer = targetLayer(level(), ['objects', 'floor']);
+    if (!layer) return;
+    const spacing = (set.spacing * scatter.scale) / Math.sqrt(Math.max(0.1, scatter.density));
+    const lv0 = level();
+    const near = lv0.objects.filter((o) => dist(o.position, p) <= R + spacing * 2).map((o) => o.position);
+    const added: { assetId: string; position: Vec2; scale: number; rotation: number; mirror: boolean }[] = [];
+    // échantillonnage « à distance minimale » : pas de paquets, pas de trous réguliers
+    const tries = Math.ceil(((Math.PI * R * R) / (spacing * spacing)) * 2.5) + 4;
+    for (let t = 0; t < tries; t++) {
+      const a = scatterRand() * Math.PI * 2;
+      const d = Math.sqrt(scatterRand()) * R;
+      const q = { x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d };
+      if (q.x < 0 || q.y < 0 || q.x > doc.width || q.y > doc.height) continue;
+      const min = spacing * (0.8 + scatterRand() * 0.4);
+      if (near.some((n) => dist(n, q) < min)) continue;
+      near.push(q);
+      const assetId = set.assets[Math.floor(scatterRand() * set.assets.length)];
+      added.push({
+        assetId,
+        position: { x: Math.round(q.x * 100) / 100, y: Math.round(q.y * 100) / 100 },
+        scale: Math.round(scatter.scale * (0.82 + scatterRand() * 0.36) * 100) / 100,
+        rotation: set.rotate ? Math.round(scatterRand() * 360) : 0,
+        mirror: scatterRand() < 0.5,
+      });
+    }
+    if (!added.length) return;
+    st().edit((lv) => {
+      for (const o of added) {
+        lv.objects.push({ id: uid('ob'), layerId: layer.id, blocksSight: false, ...o });
+      }
+      sortScattered(lv);
+    });
+  };
+
+  return {
+    id: 'scatter',
+    cursor: 'none',
+    down(e) {
+      pixel = e.pixel;
+      if (e.button !== 0) return;
+      st().beginGesture();
+      last = e.p;
+      dab(e.p);
+    },
+    move(e, pressed) {
+      pixel = e.pixel;
+      hover = e.p;
+      if (!pressed || !last) return;
+      const step = Math.max(0.3, st().scatter.radius * 0.5);
+      if (dist(last, e.p) < step) return;
+      last = e.p;
+      dab(e.p);
+    },
+    up() {
+      if (!last) return;
+      last = null;
+      st().endGesture();
+    },
+    overlay(g) {
+      if (!hover) return;
+      const { radius, erase } = st().scatter;
+      g.circle(W(hover.x), W(hover.y), W(radius)).stroke({ width: 2 * pixel * CELL, color: erase ? 0xff8a7a : 0xffffff, alpha: 0.9 });
+    },
+    reset() {
+      hover = null;
+      if (last) st().endGesture();
+      last = null;
+    },
+  };
+}
+
+// ─── Textes ──────────────────────────────────────────────────────────────
+function createLabelTool(): Tool {
+  let hover: Vec2 | null = null;
+  let pixel = 0.01;
+  return {
+    id: 'label',
+    cursor: 'text',
+    down(e) {
+      const lv = level();
+      const hit = hitTest(lv, e.p, getAsset, st().viewMode);
+      if (hit?.kind === 'label') {
+        st().select([hit]);
+        return;
+      }
+      const layer = targetLayer(lv, ['labels']);
+      if (!layer) return;
+      const id = uid('tx');
+      const { labelStyle, labelSize } = st();
+      const text = labelStyle === 'realm' ? 'Royaume' : labelStyle === 'water' ? 'Mer des Brumes' : 'Nouveau lieu';
+      st().edit((l) => {
+        l.labels.push({ id, layerId: layer.id, position: { ...e.p }, text, style: labelStyle, size: labelSize, rotation: 0, curve: 0 });
+      });
+      st().select([{ kind: 'label', id }]);
+      // le champ de texte du panneau de droite prend le focus
+      requestAnimationFrame(() => {
+        const input = document.querySelector<HTMLInputElement>('[data-label-input]');
+        input?.focus();
+        input?.select();
+      });
+    },
+    move(e) {
+      pixel = e.pixel;
+      hover = e.p;
+    },
+    up() {},
+    overlay(g) {
+      if (hover) crosshair(g, hover, pixel);
+    },
+    reset() {
+      hover = null;
+    },
+  };
+}
+
 // ─── Portes et fenêtres ─────────────────────────────────────────────────
 function createDoorTool(): Tool {
   let preview: { a: Vec2; b: Vec2 } | null = null;
@@ -562,6 +790,8 @@ export function deleteSelection() {
   const objects = ids('object');
   const walls = ids('wall');
   const cliffs = ids('cliff');
+  const paths = ids('path');
+  const labels = ids('label');
   const openings = ids('opening');
   const lights = ids('light');
   const notes = ids('note');
@@ -569,6 +799,8 @@ export function deleteSelection() {
     lv.objects = lv.objects.filter((o) => !objects.has(o.id));
     lv.walls = lv.walls.filter((w) => !walls.has(w.id));
     lv.cliffs = lv.cliffs.filter((c) => !cliffs.has(c.id));
+    lv.paths = lv.paths.filter((p) => !paths.has(p.id));
+    lv.labels = lv.labels.filter((l) => !labels.has(l.id));
     lv.openings = lv.openings.filter((o) => !openings.has(o.id) && !walls.has(o.wallId));
     lv.lights = lv.lights.filter((l) => !lights.has(l.id));
     lv.notes = lv.notes.filter((n) => !notes.has(n.id));
@@ -577,20 +809,23 @@ export function deleteSelection() {
 }
 
 export function rotateSelection(deg: number) {
-  const ids = new Set(st().selection.filter((s) => s.kind === 'object').map((s) => s.id));
+  const ids = new Set(st().selection.filter((s) => s.kind === 'object' || s.kind === 'label').map((s) => s.id));
   if (!ids.size) return;
   st().edit((lv) => {
     for (const o of lv.objects) if (ids.has(o.id)) o.rotation = (((o.rotation + deg) % 360) + 360) % 360;
+    for (const l of lv.labels) if (ids.has(l.id)) l.rotation = (((l.rotation + deg + 180) % 360) + 360) % 360 - 180;
   });
 }
 
 export function mirrorSelection() {
-  const ids = new Set(st().selection.filter((s) => s.kind === 'object' || s.kind === 'cliff').map((s) => s.id));
+  const ids = new Set(st().selection.filter((s) => s.kind === 'object' || s.kind === 'cliff' || s.kind === 'path').map((s) => s.id));
   if (!ids.size) return;
   st().edit((lv) => {
     for (const o of lv.objects) if (ids.has(o.id)) o.mirror = !o.mirror;
     // falaise : le côté bas passe de l'autre côté
     for (const c of lv.cliffs) if (ids.has(c.id)) c.flip = !c.flip;
+    // rivière : la source et l'embouchure s'échangent
+    for (const p of lv.paths) if (ids.has(p.id)) p.points.reverse();
   });
 }
 
@@ -620,6 +855,20 @@ export function duplicateSelection() {
           lv.cliffs.push({ ...JSON.parse(JSON.stringify(c)), id, points: c.points.map((p) => ({ x: p.x + 1, y: p.y + 1 })) });
           next.push({ kind: 'cliff', id });
         }
+      } else if (s.kind === 'path') {
+        const c = lv.paths.find((x) => x.id === s.id);
+        if (c) {
+          const id = uid('pa');
+          lv.paths.push({ ...JSON.parse(JSON.stringify(c)), id, points: c.points.map((p) => ({ x: p.x + 1, y: p.y + 1 })) });
+          next.push({ kind: 'path', id });
+        }
+      } else if (s.kind === 'label') {
+        const c = lv.labels.find((x) => x.id === s.id);
+        if (c) {
+          const id = uid('tx');
+          lv.labels.push({ ...JSON.parse(JSON.stringify(c)), id, position: { x: c.position.x + 1, y: c.position.y + 1 } });
+          next.push({ kind: 'label', id });
+        }
       } else if (s.kind === 'light') {
         const l = lv.lights.find((x) => x.id === s.id);
         if (l) {
@@ -640,6 +889,8 @@ export function moveSelection(dx: number, dy: number) {
     for (const o of lv.objects) if (has('object', o.id)) o.position = { x: o.position.x + dx, y: o.position.y + dy };
     for (const w of lv.walls) if (has('wall', w.id)) w.points = w.points.map((p) => ({ x: p.x + dx, y: p.y + dy }));
     for (const c of lv.cliffs) if (has('cliff', c.id)) c.points = c.points.map((p) => ({ x: p.x + dx, y: p.y + dy }));
+    for (const c of lv.paths) if (has('path', c.id)) c.points = c.points.map((p) => ({ x: p.x + dx, y: p.y + dy }));
+    for (const l of lv.labels) if (has('label', l.id)) l.position = { x: l.position.x + dx, y: l.position.y + dy };
     for (const l of lv.lights) if (has('light', l.id)) l.position = { x: l.position.x + dx, y: l.position.y + dy };
     for (const n of lv.notes) if (has('note', n.id)) n.position = { x: n.position.x + dx, y: n.position.y + dy };
   });
@@ -697,6 +948,8 @@ function createSelectTool(): Tool {
             dx = target.x - o.position.x;
             dy = target.y - o.position.y;
           }
+        } else if (lead.kind === 'label' || lead.kind === 'path') {
+          // textes et tracés : déplacement libre (pas d'aimant)
         } else if (lead.kind === 'light' || lead.kind === 'note') {
           dx = Math.round(dx * 2) / 2;
           dy = Math.round(dy * 2) / 2;
@@ -721,6 +974,14 @@ function createSelectTool(): Tool {
         for (const c of lv.cliffs) {
           const b = base.cliffs.find((x) => x.id === c.id);
           if (b && has('cliff', c.id)) c.points = b.points.map((p) => ({ x: p.x + dx, y: p.y + dy }));
+        }
+        for (const c of lv.paths) {
+          const b = base.paths.find((x) => x.id === c.id);
+          if (b && has('path', c.id)) c.points = b.points.map((p) => ({ x: p.x + dx, y: p.y + dy }));
+        }
+        for (const l of lv.labels) {
+          const b = base.labels.find((x) => x.id === l.id);
+          if (b && has('label', l.id)) l.position = { x: b.position.x + dx, y: b.position.y + dy };
         }
         for (const l of lv.lights) {
           const b = base.lights.find((x) => x.id === l.id);
@@ -821,6 +1082,25 @@ function createSelectTool(): Tool {
           for (const p of pts.slice(1)) g.lineTo(W(p.x), W(p.y));
           if (c.closed) g.closePath();
           g.stroke({ width: W(c.height) + 8 * pixel * CELL, color: ACCENT, alpha: 0.3 });
+        } else if (s.kind === 'path') {
+          const c = lv.paths.find((x) => x.id === s.id);
+          if (!c) continue;
+          const pts = smoothPath(c.points, false, 2);
+          g.moveTo(W(pts[0].x), W(pts[0].y));
+          for (const p of pts.slice(1)) g.lineTo(W(p.x), W(p.y));
+          g.stroke({ width: W(Math.max(0.15, c.width)) + 8 * pixel * CELL, color: ACCENT, alpha: 0.3, cap: 'round', join: 'round' });
+          // la source d'une rivière est marquée d'un point
+          g.circle(W(c.points[0].x), W(c.points[0].y), 6 * pixel * CELL).fill(ACCENT);
+        } else if (s.kind === 'label') {
+          const l = lv.labels.find((x) => x.id === s.id);
+          if (!l) continue;
+          const { w, h } = labelExtent(l);
+          const bend = Math.abs(l.curve) * w * 0.25;
+          const a = (l.rotation * Math.PI) / 180;
+          const corners = [
+            [-w / 2, -h / 2 - bend], [w / 2, -h / 2 - bend], [w / 2, h / 2 + bend], [-w / 2, h / 2 + bend],
+          ].map(([x, y]) => [W(l.position.x + x * Math.cos(a) - y * Math.sin(a)), W(l.position.y + x * Math.sin(a) + y * Math.cos(a))]);
+          g.poly(corners.flat(), true).stroke({ width: lw, color: ACCENT });
         } else if (s.kind === 'opening') {
           const o = lv.openings.find((x) => x.id === s.id);
           const wall = o && lv.walls.find((w) => w.id === o.wallId);
@@ -857,6 +1137,9 @@ export function createTools(): Record<Exclude<ToolId, 'pan'>, Tool> {
     select: createSelectTool(),
     wall: createWallTool(),
     cliff: createCliffTool(),
+    path: createPathTool(),
+    scatter: createScatterTool(),
+    label: createLabelTool(),
     door: createDoorTool(),
     terrain: createTerrainTool(),
     object: createObjectTool(),

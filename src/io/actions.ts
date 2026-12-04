@@ -6,11 +6,17 @@ import { getUserAssetBlob, loadUserAssets, putUserAsset, saveMap } from './db';
 
 const st = () => useEditor.getState();
 
-export async function newMap(opts: { name: string; width: number; height: number; base: string }) {
+export async function newMap(opts: { name: string; width: number; height: number; base: string; region?: boolean }) {
   await flushSave();
   const doc = createDoc({ name: opts.name, width: opts.width, height: opts.height });
   doc.levels[0].terrain.baseTextureId = opts.base;
+  if (opts.region) {
+    // carte de région : une case = 5 km, pas de grille de combat, outils de région en tête
+    doc.grid = { type: 'square', cellDistance: 5, unit: 'km' };
+    doc.levels[0].name = 'Région';
+  }
   st().loadDoc(doc);
+  if (opts.region) st().set({ showGrid: false, tool: 'scatter' });
   await saveMap(doc);
 }
 

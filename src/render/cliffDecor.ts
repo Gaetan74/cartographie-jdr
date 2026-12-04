@@ -15,7 +15,7 @@ const PALETTE = {
   rock: { face: 0x7d7688, faceDark: 0x4a4458, lip: 0xe6e2d6 },
 };
 
-function hash(i: number, k: number) {
+export function hash(i: number, k: number) {
   let h = Math.imul(i ^ 0x9e3779b1, 0x85ebca6b) ^ Math.imul(k + 0x27d4eb2f, 0xc2b2ae35);
   h ^= h >>> 15;
   h = Math.imul(h, 0x2c1b3c6d);
@@ -45,7 +45,7 @@ export function smoothPath(points: Vec2[], closed: boolean, iterations = 2): Vec
 }
 
 /** Points régulièrement espacés le long du tracé, avec leur normale (côté bas) */
-function resample(pts: Vec2[], closed: boolean, step: number) {
+export function resample(pts: Vec2[], closed: boolean, step: number) {
   const src = closed ? [...pts, pts[0]] : pts;
   const out: { p: Vec2; n: Vec2; s: number }[] = [];
   let s = 0;

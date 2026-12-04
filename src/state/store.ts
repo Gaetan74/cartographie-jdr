@@ -1,11 +1,11 @@
 import { create } from 'zustand';
 import { produce, type Draft } from 'immer';
 import { createDoc } from '../model/doc';
-import type { AssetDef, CliffStyle, Level, MapDoc, OpeningKind, WallStyle } from '../model/types';
+import type { AssetDef, CliffStyle, LabelStyle, Level, MapDoc, OpeningKind, PathKind, WallStyle } from '../model/types';
 
-export type ToolId = 'select' | 'wall' | 'cliff' | 'door' | 'terrain' | 'object' | 'light' | 'note' | 'pan';
+export type ToolId = 'select' | 'wall' | 'cliff' | 'path' | 'door' | 'terrain' | 'scatter' | 'object' | 'label' | 'light' | 'note' | 'pan';
 
-export type SelectionKind = 'object' | 'wall' | 'cliff' | 'opening' | 'light' | 'note';
+export type SelectionKind = 'object' | 'wall' | 'cliff' | 'path' | 'label' | 'opening' | 'light' | 'note';
 export interface SelectionRef {
   kind: SelectionKind;
   id: string;
@@ -17,6 +17,18 @@ export interface BrushSettings {
   radius: number;
   strength: number;
   softness: number;
+  erase: boolean;
+}
+
+export interface ScatterSettings {
+  /** Jeu d'objets semés (voir SCATTER_SETS) */
+  setId: string;
+  /** rayon en cases */
+  radius: number;
+  /** 0.2 (clairsemé) – 1.5 (dense) */
+  density: number;
+  /** taille des objets semés (multiplicateur) */
+  scale: number;
   erase: boolean;
 }
 
@@ -42,6 +54,11 @@ export interface EditorState {
   wallThickness: number;
   cliffHeight: number;
   cliffStyle: CliffStyle;
+  pathKind: PathKind;
+  pathWidth: Record<PathKind, number>;
+  scatter: ScatterSettings;
+  labelStyle: LabelStyle;
+  labelSize: number;
   openingKind: OpeningKind;
   openingWidth: number;
   /** Asset choisi pour l'outil Objet */
@@ -100,6 +117,11 @@ export const useEditor = create<EditorState>()((set, get) => ({
   wallThickness: 0.25,
   cliffHeight: 0.6,
   cliffStyle: 'earth',
+  pathKind: 'river',
+  pathWidth: { river: 0.9, road: 0.6, trail: 0.08 },
+  scatter: { setId: 'feuillus', radius: 2.5, density: 0.8, scale: 1, erase: false },
+  labelStyle: 'place',
+  labelSize: 1,
   openingKind: 'door',
   openingWidth: 1,
   placingAssetId: null,

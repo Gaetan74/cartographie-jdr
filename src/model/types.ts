@@ -15,10 +15,10 @@ export interface GridSettings {
   type: GridType;
   /** Distance représentée par une case (ex. 1.5) */
   cellDistance: number;
-  unit: 'm' | 'ft';
+  unit: 'm' | 'ft' | 'km' | 'mi';
 }
 
-export type LayerKind = 'terrain' | 'floor' | 'walls' | 'objects' | 'lights' | 'notes';
+export type LayerKind = 'terrain' | 'floor' | 'walls' | 'objects' | 'lights' | 'labels' | 'notes';
 
 export interface Layer {
   id: string;
@@ -85,6 +85,38 @@ export interface Cliff {
   style: CliffStyle;
 }
 
+export type PathKind = 'river' | 'road' | 'trail';
+
+/**
+ * Tracé à main levée : rivière (s'élargit vers l'aval, c.-à-d. vers la fin
+ * du tracé), route ou sentier.
+ */
+export interface MapPath {
+  id: string;
+  layerId: string;
+  points: Vec2[];
+  kind: PathKind;
+  /** Largeur en cases (à l'embouchure pour une rivière) */
+  width: number;
+}
+
+export type LabelStyle = 'realm' | 'place' | 'water';
+
+/** Texte posé sur la carte : nom de royaume, de ville, de mer… */
+export interface MapLabel {
+  id: string;
+  layerId: string;
+  position: Vec2;
+  text: string;
+  style: LabelStyle;
+  /** Hauteur des lettres, en cases */
+  size: number;
+  /** Degrés, sens horaire */
+  rotation: number;
+  /** Courbure de -1 (creux) à 1 (bosse) ; 0 = droit */
+  curve: number;
+}
+
 export type OpeningKind = 'door' | 'secret' | 'window';
 export type OpeningState = 'closed' | 'open' | 'locked';
 
@@ -140,6 +172,8 @@ export interface Level {
   terrain: TerrainData;
   walls: Wall[];
   cliffs: Cliff[];
+  paths: MapPath[];
+  labels: MapLabel[];
   openings: Opening[];
   objects: PlacedObject[];
   lights: Light[];
@@ -169,6 +203,7 @@ export type AssetCategory =
   | 'batiments'
   | 'donjon'
   | 'lumieres'
+  | 'region'
   | 'perso';
 
 export interface AssetDef {

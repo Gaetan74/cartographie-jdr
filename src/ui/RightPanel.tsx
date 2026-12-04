@@ -1,5 +1,6 @@
 import type { Draft } from 'immer';
-import type { CliffStyle, Level, OpeningKind, OpeningState, WallStyle } from '../model/types';
+import type { CliffStyle, LabelStyle, Level, OpeningKind, OpeningState, PathKind, WallStyle } from '../model/types';
+import { LABEL_STYLE_NAMES } from '../render/labelDecor';
 import { getAsset } from '../state/assets';
 import { currentLevel, useEditor } from '../state/store';
 import { deleteSelection, mirrorSelection, rotateSelection } from '../tools/tools';
@@ -12,7 +13,13 @@ function countFor(level: Level, layerId: string, kind: string): number {
     case 'objects':
     case 'floor':
     case 'terrain':
-      return level.objects.filter((o) => o.layerId === layerId).length + level.cliffs.filter((c) => c.layerId === layerId).length;
+      return (
+        level.objects.filter((o) => o.layerId === layerId).length +
+        level.cliffs.filter((c) => c.layerId === layerId).length +
+        level.paths.filter((c) => c.layerId === layerId).length
+      );
+    case 'labels':
+      return level.labels.filter((l) => l.layerId === layerId).length;
     case 'lights':
       return level.lights.filter((l) => l.layerId === layerId).length;
     case 'notes':
@@ -204,6 +211,75 @@ function Properties() {
           <input type="checkbox" checked={c.flip} onChange={(e) => up((x) => void (x.flip = e.target.checked))} />
         </Field>
         <p className="hint">{c.closed ? 'Boucle fermée' : 'Tracé ouvert'} · F inverse le côté bas</p>
+        {remove}
+      </div>
+    );
+  }
+
+  if (sel.kind === 'path') {
+    const c = level.paths.find((x) => x.id === sel.id);
+    if (!c) return null;
+    const up = (fn: (x: Draft<Level>['paths'][number]) => void) =>
+      edit((lv) => {
+        const x = lv.paths.find((y) => y.id === sel.id);
+        if (x) fn(x);
+      }, `prop:${sel.id}`);
+    return (
+      <div className="panel-section">
+        <div className="panel-title">Tracé sélectionné</div>
+        <Field label="Type">
+          <select value={c.kind} onChange={(e) => up((x) => void (x.kind = e.target.value as PathKind))}>
+            <option value="river">Rivière</option>
+            <option value="road">Route</option>
+            <option value="trail">Sentier</option>
+          </select>
+        </Field>
+        <Field label="Largeur">
+          <input type="number" min={0.04} max={6} step={0.1} value={c.width} onChange={(e) => up((x) => void (x.width = Math.min(6, Math.max(0.04, Number(e.target.value) || 0.5))))} />
+        </Field>
+        {c.kind === 'river' && <p className="hint">Le point marque la source. F inverse le sens du courant.</p>}
+        {remove}
+      </div>
+    );
+  }
+
+  if (sel.kind === 'label') {
+    const l = level.labels.find((x) => x.id === sel.id);
+    if (!l) return null;
+    const up = (fn: (x: Draft<Level>['labels'][number]) => void) =>
+      edit((lv) => {
+        const x = lv.labels.find((y) => y.id === sel.id);
+        if (x) fn(x);
+      }, `prop:${sel.id}`);
+    return (
+      <div className="panel-section">
+        <div className="panel-title">Texte</div>
+        <input
+          className="input"
+          type="text"
+          data-label-input
+          aria-label="Texte affiché"
+          value={l.text}
+          onChange={(e) => up((x) => void (x.text = e.target.value))}
+        />
+        <Field label="Style">
+          <select value={l.style} onChange={(e) => up((x) => void (x.style = e.target.value as LabelStyle))}>
+            {(Object.keys(LABEL_STYLE_NAMES) as LabelStyle[]).map((k) => (
+              <option key={k} value={k}>
+                {LABEL_STYLE_NAMES[k]}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Taille">
+          <input type="number" min={0.1} max={10} step={0.1} value={l.size} onChange={(e) => up((x) => void (x.size = Math.min(10, Math.max(0.1, Number(e.target.value) || 0.7))))} />
+        </Field>
+        <Field label="Rotation">
+          <input type="range" min={-90} max={90} step={1} value={l.rotation} onChange={(e) => up((x) => void (x.rotation = Number(e.target.value)))} />
+        </Field>
+        <Field label="Courbure">
+          <input type="range" min={-1} max={1} step={0.05} value={l.curve} onChange={(e) => up((x) => void (x.curve = Number(e.target.value)))} />
+        </Field>
         {remove}
       </div>
     );
