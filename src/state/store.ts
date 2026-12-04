@@ -19,6 +19,8 @@ export interface BrushSettings {
   strength: number;
   softness: number;
   erase: boolean;
+  /** Grille hexagonale : remplir des hexagones entiers */
+  perHex: boolean;
 }
 
 export interface ScatterSettings {
@@ -31,6 +33,8 @@ export interface ScatterSettings {
   /** taille des objets semés (multiplicateur) */
   scale: number;
   erase: boolean;
+  /** Grille hexagonale : symboles posés au centre des hexagones */
+  perHex: boolean;
 }
 
 export interface EditorState {
@@ -124,7 +128,7 @@ export const useEditor = create<EditorState>()((set, get) => ({
   showGrid: true,
   ambiance: true,
   viewMode: 'gm',
-  brush: { textureId: 'dirt', radius: 1.5, strength: 0.5, softness: 0.7, erase: false },
+  brush: { textureId: 'dirt', radius: 1.5, strength: 0.5, softness: 0.7, erase: false, perHex: true },
   wallStyle: 'stone',
   wallThickness: 0.25,
   cliffHeight: 0.6,
@@ -132,7 +136,7 @@ export const useEditor = create<EditorState>()((set, get) => ({
   pathKind: 'river',
   pathWidth: { river: 0.9, royal: 0.4, road: 0.6, trail: 0.08, searoute: 0.06, border: 0.6 },
   borderColor: '#b03a2e',
-  scatter: { setId: 'feuillus', radius: 2.5, density: 0.8, scale: 1, erase: false },
+  scatter: { setId: 'feuillus', radius: 2.5, density: 0.8, scale: 1, erase: false, perHex: true },
   labelStyle: 'place',
   labelSize: 1,
   openingKind: 'door',

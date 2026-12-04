@@ -8,6 +8,7 @@
 import type { Draft } from 'immer';
 import { uid } from './doc';
 import { getWeight, setWeight } from './terrain';
+import type { GridGeometry } from './geometry';
 import {
   TERRAIN_SUBDIV,
   type AssetDef,
@@ -337,7 +338,12 @@ export interface PlacedRefs {
 }
 
 /** Coin haut-gauche du prefab quand son centre est sous le curseur */
-export function prefabOrigin(p: Pick<Prefab, 'width' | 'height'>, cursor: Vec2, snap: boolean): Vec2 {
+export function prefabOrigin(p: Pick<Prefab, 'width' | 'height'>, cursor: Vec2, snap: boolean, grid?: GridGeometry): Vec2 {
+  if (snap && grid?.type === 'hex') {
+    // grille hexagonale : le centre du prefab au centre de l'hexagone
+    const c = grid.snapCenter(cursor);
+    return { x: c.x - p.width / 2, y: c.y - p.height / 2 };
+  }
   const x = cursor.x - p.width / 2;
   const y = cursor.y - p.height / 2;
   // sans aimant : au quart de case, pour que les sols peints restent alignés

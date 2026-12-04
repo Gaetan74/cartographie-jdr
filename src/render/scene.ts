@@ -1,6 +1,7 @@
 import { ambianceCanvas, fogCanvas, glowCanvas } from './ambiance';
 import { BlurFilter, Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
-import { cutWall, openingGeometry, type WallPiece } from '../model/geometry';
+import { cutWall, hexOrientation, openingGeometry, type WallPiece } from '../model/geometry';
+import { hexGridSegments } from '../model/hex';
 import type { AssetDef, Layer, Level, MapDoc, Vec2, Wall, WallStyle } from '../model/types';
 import { assetTexture, cachedAssetTexture } from './assetTextures';
 import { drawWallDecor } from './wallDecor';
@@ -16,6 +17,9 @@ export const CELL = 100;
 const TERRAIN_TILE = 4;
 
 const INK = 0x2b2620;
+
+/** Change quand le type ou l'orientation de la grille change */
+const gridKey = (doc: MapDoc) => (doc.grid.type === 'hex' ? `hex-${hexOrientation(doc.grid)}` : 'square');
 const SHADOW = 0x3b2a63;
 
 const WALL_FILL: Record<WallStyle, number> = { stone: 0x4e4954, wood: 0x6b4527, cave: 0x443e39 };
@@ -115,7 +119,7 @@ export class MapScene {
   private nodes = new Map<string, LayerNode>();
   private last: Partial<{
     terrain: unknown; walls: unknown; cliffs: unknown; paths: unknown; labels: unknown; openings: unknown; objects: unknown; lights: unknown; notes: unknown;
-    layers: unknown; decor: unknown; mode: string; w: number; h: number; showGrid: boolean; gridWidth: number; markers: boolean; ambiance: boolean;
+    layers: unknown; decor: unknown; mode: string; w: number; h: number; showGrid: boolean; gridWidth: number; gridKey: string; markers: boolean; ambiance: boolean;
   }> = {};
   private destroyed = false;
   /** Appelé quand une texture d'asset finit de charger */
@@ -151,14 +155,14 @@ export class MapScene {
     if (L.objects !== level.objects || L.layers !== level.layers) this.syncObjects(level, opts);
     if (L.lights !== level.lights || L.layers !== level.layers || L.markers !== opts.editorMarkers) this.drawLights(level, opts);
     if (L.notes !== level.notes || L.layers !== level.layers || modeChanged) this.drawNotes(level, opts.mode);
-    if (sizeChanged || L.showGrid !== opts.showGrid || L.gridWidth !== opts.gridWidth) this.drawGrid(doc, opts);
+    if (sizeChanged || L.showGrid !== opts.showGrid || L.gridWidth !== opts.gridWidth || L.gridKey !== gridKey(doc)) this.drawGrid(doc, opts);
     if (sizeChanged || L.ambiance !== opts.ambiance) this.drawAmbiance(doc, opts.ambiance);
     if (sizeChanged || L.decor !== doc.decor || (doc.decor?.legend && L.objects !== level.objects) || L.layers !== level.layers) this.drawDecor(doc, level, opts);
 
     Object.assign(L, {
       terrain: level.terrain, walls: level.walls, cliffs: level.cliffs, paths: level.paths, labels: level.labels, openings: level.openings, objects: level.objects,
       lights: level.lights, notes: level.notes, layers: level.layers, decor: doc.decor, mode: opts.mode,
-      w: doc.width, h: doc.height, showGrid: opts.showGrid, gridWidth: opts.gridWidth, markers: opts.editorMarkers,
+      w: doc.width, h: doc.height, showGrid: opts.showGrid, gridWidth: opts.gridWidth, gridKey: gridKey(doc), markers: opts.editorMarkers,
       ambiance: opts.ambiance,
     });
   }
@@ -639,6 +643,11 @@ export class MapScene {
     const g = this.grid;
     g.clear();
     if (!opts.showGrid) return;
+    if (doc.grid.type === 'hex') {
+      for (const [a, b] of hexGridSegments(hexOrientation(doc.grid), doc.width, doc.height)) g.moveTo(a.x * CELL, a.y * CELL).lineTo(b.x * CELL, b.y * CELL);
+      g.stroke({ width: opts.gridWidth, color: 0x1a1612, alpha: 0.32, cap: 'round' });
+      return;
+    }
     for (let x = 0; x <= doc.width; x++) g.moveTo(x * CELL, 0).lineTo(x * CELL, doc.height * CELL);
     for (let y = 0; y <= doc.height; y++) g.moveTo(0, y * CELL).lineTo(doc.width * CELL, y * CELL);
     g.stroke({ width: opts.gridWidth, color: 0x1a1612, alpha: 0.28 });

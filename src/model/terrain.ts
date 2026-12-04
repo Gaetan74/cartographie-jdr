@@ -1,3 +1,4 @@
+import { hexAt, hexBox, hexCenter, type HexCell, type HexOrientation } from './hex';
 import { TERRAIN_CHUNK, TERRAIN_SUBDIV, type TerrainData, type TerrainLayer, type Vec2 } from './types';
 
 export const chunkKey = (cx: number, cy: number) => `${cx},${cy}`;
@@ -40,12 +41,80 @@ export interface BrushStroke {
  * autres couches, pour qu'elle passe au-dessus.
  */
 export function paintTerrain(terrain: TerrainData, mapW: number, mapH: number, stroke: BrushStroke): boolean {
+  const r = stroke.radius * TERRAIN_SUBDIV;
+  const cx = stroke.center.x * TERRAIN_SUBDIV;
+  const cy = stroke.center.y * TERRAIN_SUBDIV;
+  const hard = 1 - Math.max(0, Math.min(1, stroke.softness));
+  return applyTerrain(terrain, mapW, mapH, stroke, { x0: Math.floor(cx - r), y0: Math.floor(cy - r), x1: Math.ceil(cx + r), y1: Math.ceil(cy + r) }, (sx, sy) => {
+    const d = Math.hypot(sx + 0.5 - cx, sy + 0.5 - cy) / Math.max(r, 0.0001);
+    if (d > 1) return 0;
+    // plein jusqu'à `hard`, puis décroissance douce jusqu'au bord
+    const falloff = d <= hard ? 1 : 1 - smooth((d - hard) / Math.max(1 - hard, 0.0001));
+    return falloff * stroke.strength;
+  });
+}
+
+export interface HexStroke {
+  textureId: string;
+  orientation: HexOrientation;
+  /** Hexagones à remplir */
+  cells: HexCell[];
+  strength: number;
+  erase?: boolean;
+}
+
+/**
+ * Remplit des hexagones entiers (grille hexagonale). Chaque sous-case reçoit
+ * la part de sa surface qui tombe dans les hexagones choisis : le bord reste
+ * net sans faire d'escalier.
+ */
+export function paintTerrainHexes(terrain: TerrainData, mapW: number, mapH: number, stroke: HexStroke): boolean {
+  if (!stroke.cells.length) return false;
+  const o = stroke.orientation;
+  const keys = new Set(stroke.cells.map((c) => `${c.col},${c.row}`));
+  const box = hexBox(o);
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  for (const c of stroke.cells) {
+    const p = hexCenter(o, c.col, c.row);
+    x0 = Math.min(x0, p.x - box.w / 2);
+    y0 = Math.min(y0, p.y - box.h / 2);
+    x1 = Math.max(x1, p.x + box.w / 2);
+    y1 = Math.max(y1, p.y + box.h / 2);
+  }
+  const S = TERRAIN_SUBDIV;
+  const OFF = [0.25, 0.75];
+  return applyTerrain(terrain, mapW, mapH, stroke, { x0: Math.floor(x0 * S), y0: Math.floor(y0 * S), x1: Math.ceil(x1 * S), y1: Math.ceil(y1 * S) }, (sx, sy) => {
+    let inside = 0;
+    for (const ox of OFF)
+      for (const oy of OFF) {
+        const h = hexAt(o, { x: (sx + ox) / S, y: (sy + oy) / S });
+        if (keys.has(`${h.col},${h.row}`)) inside++;
+      }
+    return (inside / 4) * stroke.strength;
+  });
+}
+
+/**
+ * Cœur des pinceaux : `alphaAt` donne la force (0–1) à appliquer sur chaque
+ * sous-case du rectangle (en sous-cases, bornes incluses).
+ */
+function applyTerrain(
+  terrain: TerrainData,
+  mapW: number,
+  mapH: number,
+  stroke: { textureId: string; erase?: boolean },
+  rect: { x0: number; y0: number; x1: number; y1: number },
+  alphaAt: (sx: number, sy: number) => number,
+): boolean {
   const { w, h } = terrainSize(mapW, mapH);
   let target: TerrainLayer | undefined;
   if (!stroke.erase) {
     if (stroke.textureId === terrain.baseTextureId) {
       // peindre la texture de fond revient à gommer les autres
-      return paintTerrain(terrain, mapW, mapH, { ...stroke, erase: true });
+      return applyTerrain(terrain, mapW, mapH, { ...stroke, erase: true }, rect, alphaAt);
     }
     target = terrain.layers.find((l) => l.textureId === stroke.textureId);
     if (!target) {
@@ -54,23 +123,15 @@ export function paintTerrain(terrain: TerrainData, mapW: number, mapH: number, s
       target = terrain.layers[terrain.layers.length - 1];
     }
   }
-  const r = stroke.radius * TERRAIN_SUBDIV;
-  const cx = stroke.center.x * TERRAIN_SUBDIV;
-  const cy = stroke.center.y * TERRAIN_SUBDIV;
-  const x0 = Math.max(0, Math.floor(cx - r));
-  const x1 = Math.min(w - 1, Math.ceil(cx + r));
-  const y0 = Math.max(0, Math.floor(cy - r));
-  const y1 = Math.min(h - 1, Math.ceil(cy + r));
-  const hard = 1 - Math.max(0, Math.min(1, stroke.softness));
+  const x0 = Math.max(0, rect.x0);
+  const x1 = Math.min(w - 1, rect.x1);
+  const y0 = Math.max(0, rect.y0);
+  const y1 = Math.min(h - 1, rect.y1);
   let changed = false;
 
   for (let sy = y0; sy <= y1; sy++) {
     for (let sx = x0; sx <= x1; sx++) {
-      const d = Math.hypot(sx + 0.5 - cx, sy + 0.5 - cy) / Math.max(r, 0.0001);
-      if (d > 1) continue;
-      // plein jusqu'à `hard`, puis décroissance douce jusqu'au bord
-      const falloff = d <= hard ? 1 : 1 - smooth((d - hard) / Math.max(1 - hard, 0.0001));
-      const a = falloff * stroke.strength;
+      const a = alphaAt(sx, sy);
       if (a <= 0.002) continue;
       for (const layer of terrain.layers) {
         const isTarget = layer === target;

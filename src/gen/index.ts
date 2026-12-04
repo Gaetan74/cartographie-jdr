@@ -1,5 +1,6 @@
 // Point d'entrée de la génération procédurale.
 import type { MapDoc } from '../model/types';
+import type { GridChoice } from '../model/doc';
 import { generateCave, generateDungeon } from './dungeon';
 import { generateRegion, type RegionShape } from './region';
 import { generateVillage } from './village';
@@ -17,6 +18,8 @@ export interface GenOptions {
   river?: boolean;
   /** Région : forme des terres */
   shape?: RegionShape;
+  /** Région : grille hexagonale (un terrain et un symbole par hexagone) */
+  grid?: GridChoice;
 }
 
 export const GEN_KINDS: { id: GenKind; name: string; hint: string }[] = [
@@ -44,6 +47,6 @@ export function generateMap(opts: GenOptions): MapDoc {
     case 'village':
       return generateVillage({ ...base, river: opts.river ?? true });
     case 'region':
-      return generateRegion({ ...base, shape: opts.shape ?? 'continent' });
+      return generateRegion({ ...base, shape: opts.shape ?? 'continent', grid: opts.grid ?? 'square' });
   }
 }

@@ -1,5 +1,5 @@
 import { generateMap, type GenOptions } from '../gen';
-import { REGION_DECOR, createDoc, uid } from '../model/doc';
+import { REGION_DECOR, createDoc, uid, withGridChoice, type GridChoice } from '../model/doc';
 import type { AssetDef } from '../model/types';
 import { useEditor } from '../state/store';
 import { downloadBlob, packCarte, safeFileName, unpackCarte, usedAssetIds, type PackedAsset } from './carteFile';
@@ -7,7 +7,7 @@ import { getUserAssetBlob, loadUserAssets, putUserAsset, saveMap } from './db';
 
 const st = () => useEditor.getState();
 
-export async function newMap(opts: { name: string; width: number; height: number; base: string; region?: boolean }) {
+export async function newMap(opts: { name: string; width: number; height: number; base: string; region?: boolean; grid?: GridChoice }) {
   await flushSave();
   const doc = createDoc({ name: opts.name, width: opts.width, height: opts.height });
   doc.levels[0].terrain.baseTextureId = opts.base;
@@ -17,8 +17,12 @@ export async function newMap(opts: { name: string; width: number; height: number
     doc.levels[0].name = 'Région';
     doc.decor = { ...REGION_DECOR };
   }
+  if (opts.grid) doc.grid = withGridChoice(doc.grid, opts.grid);
+  const hex = doc.grid.type === 'hex';
   st().loadDoc(doc);
-  if (opts.region) st().set({ showGrid: false, tool: 'scatter' });
+  // une région n'affiche pas la grille carrée ; une grille hexagonale, si
+  if (opts.region) st().set({ showGrid: hex, tool: 'scatter' });
+  else st().set({ showGrid: true });
   await saveMap(doc);
 }
 
@@ -28,7 +32,7 @@ export async function generateNewMap(opts: GenOptions) {
   const doc = generateMap(opts);
   st().loadDoc(doc);
   const region = opts.kind === 'region';
-  st().set({ showGrid: !region, tool: region ? 'scatter' : 'select', status: `Carte générée avec la graine « ${opts.seed} ». Tout se retouche : murs, portes, sols, objets, tracés, textes.` });
+  st().set({ showGrid: !region || doc.grid.type === 'hex', tool: region ? 'scatter' : 'select', status: `Carte générée avec la graine « ${opts.seed} ». Tout se retouche : murs, portes, sols, objets, tracés, textes.` });
   await saveMap(doc);
   return doc;
 }

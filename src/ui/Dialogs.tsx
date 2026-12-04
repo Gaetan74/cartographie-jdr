@@ -3,6 +3,7 @@ import { TERRAIN_TEXTURES } from '../assets/builtin';
 import { GEN_KINDS, GEN_SIZES, type GenKind, type GenOptions, type GenSize } from '../gen';
 import { randomSeedText } from '../gen/random';
 import { REGION_SHAPES, type RegionShape } from '../gen/region';
+import { GRID_CHOICES, type GridChoice } from '../model/doc';
 import { flushSave, generateNewMap, newMap, openCarteFile } from '../io/actions';
 import { downloadBlob, safeFileName } from '../io/carteFile';
 import { deleteMap, getMap, listMaps } from '../io/db';
@@ -45,6 +46,7 @@ export function NewMapDialog({ onClose }: { onClose: () => void }) {
   const [width, setWidth] = useState(30);
   const [height, setHeight] = useState(20);
   const [base, setBase] = useState('grass');
+  const [grid, setGrid] = useState<GridChoice>('square');
   const valid = width >= 4 && height >= 4 && width <= 200 && height <= 200;
   const pickKind = (k: 'battle' | 'region') => {
     setKind(k);
@@ -73,7 +75,7 @@ export function NewMapDialog({ onClose }: { onClose: () => void }) {
       <p className="hint">
         {kind === 'battle'
           ? 'Une case = 1,5 m : donjons, tavernes, villages, combats.'
-          : 'Une case = 5 km : royaumes, forêts, chaînes de montagnes, fleuves. Sans grille de combat.'}
+          : 'Une case = 5 km : royaumes, forêts, chaînes de montagnes, fleuves. Grille masquée, sauf en hexagones.'}
       </p>
       <label className="field">
         <span>Nom</span>
@@ -86,6 +88,16 @@ export function NewMapDialog({ onClose }: { onClose: () => void }) {
       <label className="field">
         <span>Hauteur (cases)</span>
         <input type="number" min={4} max={200} value={height} onChange={(e) => setHeight(Number(e.target.value))} />
+      </label>
+      <label className="field">
+        <span>Grille</span>
+        <select aria-label="Grille" value={grid} onChange={(e) => setGrid(e.target.value as GridChoice)}>
+          {GRID_CHOICES.map((g) => (
+            <option key={g.id} value={g.id}>
+              {g.name}
+            </option>
+          ))}
+        </select>
       </label>
       <label className="field">
         <span>Sol de départ</span>
@@ -107,7 +119,7 @@ export function NewMapDialog({ onClose }: { onClose: () => void }) {
           className="primary"
           disabled={!valid}
           onClick={async () => {
-            await newMap({ name: name.trim() || 'Nouvelle carte', width, height, base, region: kind === 'region' });
+            await newMap({ name: name.trim() || 'Nouvelle carte', width, height, base, region: kind === 'region', grid });
             onClose();
           }}
         >
@@ -197,6 +209,18 @@ export function GenerateDialog({ onClose }: { onClose: () => void }) {
             {REGION_SHAPES.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {o.kind === 'region' && (
+        <label className="field">
+          <span>Grille</span>
+          <select aria-label="Grille de la région" value={o.grid ?? 'square'} onChange={(e) => up({ grid: e.target.value as GridChoice })}>
+            {GRID_CHOICES.map((g) => (
+              <option key={g.id} value={g.id}>
+                {g.id === 'square' ? 'Aucune (relief libre)' : `${g.name} (un terrain par hexagone)`}
               </option>
             ))}
           </select>
@@ -322,6 +346,8 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
   const size = exportSize(doc, opts.ppc);
   const sizeError = checkExportSize(doc, opts.ppc);
   const vtt = preset === 'dd2vtt' || preset === 'foundry';
+  const docGrid = useEditor((s) => s.doc.grid);
+  const hexName = docGrid.type === 'hex' ? (docGrid.orientation === 'pointy' ? 'hexagones pointe en haut' : 'hexagones à plat') : null;
   const summary = vtt ? vttSummary(collectVttData(level, getAsset, { mode: 'player' })) : null;
 
   const choose = (p: ExportPreset) => {
@@ -423,7 +449,9 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
         </span>
         {summary ? (
           <div>
-            Image de <b>{size.width} × {size.height} px</b>, une case = <b>{opts.ppc} px</b>, grille posée par la table virtuelle.
+            Image de <b>{size.width} × {size.height} px</b>, {hexName ? 'un hexagone' : 'une case'} = <b>{opts.ppc} px</b>, grille posée par la table virtuelle.
+            {hexName && preset === 'foundry' && <> Grille de la scène : {hexName}.</>}
+            {hexName && preset === 'dd2vtt' && <> Le format Universal VTT ne décrit pas les hexagones : après l'import, choisis une grille hexagonale ({hexName}) de {opts.ppc} px dans la table virtuelle.</>}
             <br />
             Déduit de la carte : <b>{summary.wallSegments}</b> segment(s) de mur, <b>{summary.doors}</b> porte(s)
             {summary.secretDoors > 0 && <>, <b>{summary.secretDoors}</b> porte(s) secrète(s)</>}, <b>{summary.windows}</b> fenêtre(s),{' '}
@@ -433,7 +461,8 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
           </div>
         ) : (
           <div>
-            Image de <b>{size.width} × {size.height} px</b>. Une case = <b>{opts.ppc} px</b>
+            Image de <b>{size.width} × {size.height} px</b>. {hexName ? 'Un hexagone' : 'Une case'} = <b>{opts.ppc} px</b>
+            {hexName ? ` d'un côté à l'autre (${hexName})` : ''}
             {preset === 'eryndral' ? " : règle la grille d'Eryndral sur cette valeur." : '.'}
             {opts.mode === 'player' && ' Les notes MJ et les portes secrètes restent cachées.'}
           </div>

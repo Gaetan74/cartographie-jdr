@@ -39,6 +39,7 @@ function tileUrl(id: string) {
 function TerrainOptions() {
   const brush = useEditor((s) => s.brush);
   const base = useEditor((s) => s.doc.levels[s.levelIndex].terrain.baseTextureId);
+  const hex = useEditor((s) => s.doc.grid.type === 'hex');
   const setBrush = (b: Partial<typeof brush>) => useEditor.getState().set({ brush: { ...brush, ...b } });
   return (
     <div className="panel-section">
@@ -61,6 +62,12 @@ function TerrainOptions() {
         <span>Gomme</span>
         <input type="checkbox" checked={brush.erase} onChange={(e) => setBrush({ erase: e.target.checked })} />
       </label>
+      {hex && (
+        <label className="field" title="Chaque coup de pinceau remplit des hexagones entiers">
+          <span>Par hexagone</span>
+          <input type="checkbox" aria-label="Peindre par hexagone" checked={brush.perHex !== false} onChange={(e) => setBrush({ perHex: e.target.checked })} />
+        </label>
+      )}
       <Slider label="Taille" min={0.25} max={6} step={0.25} value={brush.radius} format={(v) => `${v}`} onChange={(radius) => setBrush({ radius })} />
       <Slider label="Force" min={0.05} max={1} step={0.05} value={brush.strength} format={(v) => `${Math.round(v * 100)} %`} onChange={(strength) => setBrush({ strength })} />
       <Slider label="Douceur" min={0} max={1} step={0.05} value={brush.softness} format={(v) => `${Math.round(v * 100)} %`} onChange={(softness) => setBrush({ softness })} />
@@ -208,6 +215,7 @@ function ScatterOptions() {
   const sc = useEditor((s) => s.scatter);
   const setSc = (p: Partial<typeof sc>) => useEditor.getState().set({ scatter: { ...sc, ...p } });
   const thumb = (id: string) => BUILTIN_ASSETS.find((a) => a.id === id)?.url;
+  const hex = useEditor((s) => s.doc.grid.type === 'hex');
   return (
     <div className="panel-section">
       <div className="panel-title">Semis</div>
@@ -230,6 +238,12 @@ function ScatterOptions() {
         <span>Gomme</span>
         <input type="checkbox" checked={sc.erase} onChange={(e) => setSc({ erase: e.target.checked })} />
       </label>
+      {hex && (
+        <label className="field" title="Un symbole, ou un bosquet, au centre de chaque hexagone">
+          <span>Un par hexagone</span>
+          <input type="checkbox" aria-label="Semer par hexagone" checked={sc.perHex !== false} onChange={(e) => setSc({ perHex: e.target.checked })} />
+        </label>
+      )}
       <Slider label="Taille du pinceau" min={0.5} max={8} step={0.5} value={sc.radius} format={(v) => `${v}`} onChange={(radius) => setSc({ radius })} />
       <Slider label="Densité" min={0.2} max={1.6} step={0.1} value={sc.density} format={(v) => `${Math.round(v * 100)} %`} onChange={(density) => setSc({ density })} />
       <Slider label="Taille des objets" min={0.5} max={2} step={0.1} value={sc.scale} format={(v) => `×${v.toFixed(1)}`} onChange={(scale) => setSc({ scale })} />

@@ -9,10 +9,15 @@ export interface Vec2 {
 
 export const DOC_VERSION = 1;
 
-export type GridType = 'square' | 'hex'; // 'hex' : prévu, pas encore géré par l'éditeur
+export type GridType = 'square' | 'hex';
 
 export interface GridSettings {
   type: GridType;
+  /**
+   * Grille hexagonale : « pointe en haut » (lignes décalées) ou « à plat »
+   * (colonnes décalées). Un hexagone mesure 1 case entre côtés opposés.
+   */
+  orientation?: 'pointy' | 'flat';
   /** Distance représentée par une case (ex. 1.5) */
   cellDistance: number;
   unit: 'm' | 'ft' | 'km' | 'mi';

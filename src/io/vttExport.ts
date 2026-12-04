@@ -284,7 +284,20 @@ export const FOUNDRY = {
   DS_OPEN: 1,
   DS_LOCKED: 2,
   GRID_SQUARE: 1,
+  /** Hexagones pointe en haut, lignes impaires décalées */
+  GRID_HEXODDR: 2,
+  /** Hexagones à plat, colonnes impaires décalées */
+  GRID_HEXODDQ: 4,
 } as const;
+
+/**
+ * Type de grille Foundry. Sur une grille hexagonale, `grid.size` est la
+ * distance entre deux côtés opposés : exactement nos « pixels par case ».
+ */
+export function foundryGridType(doc: MapDoc): number {
+  if (doc.grid.type !== 'hex') return FOUNDRY.GRID_SQUARE;
+  return doc.grid.orientation === 'pointy' ? FOUNDRY.GRID_HEXODDR : FOUNDRY.GRID_HEXODDQ;
+}
 
 /** Identifiant de document Foundry : 16 caractères alphanumériques */
 export function foundryId(rand: () => number = Math.random): string {
@@ -384,7 +397,7 @@ export function buildFoundryScene(doc: MapDoc, data: VttData, opts: FoundryOptio
     foreground: null,
     thumb: null,
     grid: {
-      type: S.GRID_SQUARE,
+      type: foundryGridType(doc),
       size: ppc,
       style: 'solidLines',
       thickness: 1,

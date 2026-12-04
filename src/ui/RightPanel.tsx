@@ -1,9 +1,9 @@
 import type { Draft } from 'immer';
-import type { CliffStyle, FrameStyle, LabelStyle, MapDecor, Level, OpeningKind, OpeningState, PathKind, WallStyle } from '../model/types';
+import type { CliffStyle, FrameStyle, GridSettings, LabelStyle, MapDecor, Level, OpeningKind, OpeningState, PathKind, WallStyle } from '../model/types';
 import { LABEL_STYLE_NAMES } from '../render/labelDecor';
 import { getAsset } from '../state/assets';
 import { BorderColors } from './LeftPanel';
-import { NO_DECOR } from '../model/doc';
+import { GRID_CHOICES, NO_DECOR, gridChoiceOf, withGridChoice } from '../model/doc';
 import { currentLevel, useEditor } from '../state/store';
 import { deleteSelection, mirrorSelection, rotateSelection } from '../tools/tools';
 import { Icon } from './icons';
@@ -95,6 +95,7 @@ function Properties() {
           <div className="panel-title">Propriétés</div>
           <p className="hint">Sélectionne un élément (outil Sélection, V) pour le régler ici.</p>
         </div>
+        <GridPanel />
         <DecorPanel />
       </>
     );
@@ -404,6 +405,67 @@ function Properties() {
         <input type="checkbox" checked={n.playerVisible} onChange={(e) => up((x) => void (x.playerVisible = e.target.checked))} />
       </Field>
       {remove}
+    </div>
+  );
+}
+
+const UNITS: [GridSettings['unit'], string][] = [
+  ['m', 'mètres'],
+  ['ft', 'pieds'],
+  ['km', 'kilomètres'],
+  ['mi', 'milles'],
+];
+
+/** Grille de la carte : carrée ou hexagonale, distance d'une case */
+function GridPanel() {
+  const grid = useEditor((s) => s.doc.grid);
+  const editDoc = useEditor.getState().editDoc;
+  const choice = gridChoiceOf(grid);
+  const hex = grid.type === 'hex';
+  return (
+    <div className="panel-section">
+      <div className="panel-title">Grille</div>
+      <div className="segmented" role="group" aria-label="Type de grille">
+        {GRID_CHOICES.map((c) => (
+          <button
+            key={c.id}
+            aria-pressed={choice === c.id}
+            title={c.name}
+            style={{ flex: 1 }}
+            onClick={() => {
+              if (c.id === choice) return;
+              editDoc((d) => void (d.grid = withGridChoice(d.grid, c.id)));
+              useEditor.getState().set({ showGrid: true, status: `Grille : ${c.name.toLowerCase()}.` });
+            }}
+          >
+            {c.short}
+          </button>
+        ))}
+      </div>
+      <Field label={hex ? 'Un hexagone' : 'Une case'}>
+        <span style={{ display: 'flex', gap: 6 }}>
+          <input
+            type="number"
+            aria-label="Distance d'une case"
+            min={0.1}
+            step={0.5}
+            value={grid.cellDistance}
+            style={{ width: 64 }}
+            onChange={(e) => {
+              const v = Number(e.target.value);
+              if (v > 0) editDoc((d) => void (d.grid.cellDistance = v), 'grid:distance');
+            }}
+          />
+          <select aria-label="Unité" value={grid.unit} onChange={(e) => editDoc((d) => void (d.grid.unit = e.target.value as GridSettings['unit']))}>
+            {UNITS.map(([id, name]) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </span>
+      </Field>
+      {hex && <p className="hint">Un hexagone mesure une case d'un côté à l'autre. Pinceau de terrain et semis remplissent des hexagones entiers ; objets et prefabs se centrent dans l'hexagone.</p>}
     </div>
   );
 }
