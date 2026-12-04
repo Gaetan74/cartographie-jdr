@@ -4,9 +4,10 @@ import { GEN_KINDS, GEN_SIZES, type GenKind, type GenOptions, type GenSize } fro
 import { randomSeedText } from '../gen/random';
 import { REGION_SHAPES, type RegionShape } from '../gen/region';
 import { GRID_CHOICES, type GridChoice } from '../model/doc';
-import { flushSave, generateNewMap, newMap, openCarteFile } from '../io/actions';
+import { generateNewMap, newMap, openCarteFile, openMapById } from '../io/actions';
+import { atlasTree } from '../model/atlas';
 import { downloadBlob, safeFileName } from '../io/carteFile';
-import { deleteMap, getMap, listMaps } from '../io/db';
+import { deleteMap, listMaps, type MapSummary } from '../io/db';
 import { checkExportSize, exportLevelImage, exportSize, type ImageExportOptions } from '../io/exportImage';
 import { exportDd2vtt, exportFoundry } from '../io/exportVtt';
 import { collectVttData, vttSummary } from '../io/vttExport';
@@ -243,7 +244,7 @@ export function GenerateDialog({ onClose }: { onClose: () => void }) {
 }
 
 export function OpenDialog({ onClose }: { onClose: () => void }) {
-  const [maps, setMaps] = useState<{ id: string; name: string; updatedAt: number }[] | null>(null);
+  const [maps, setMaps] = useState<MapSummary[] | null>(null);
   const [error, setError] = useState('');
   const currentId = useEditor((s) => s.doc.id);
   const file = useRef<HTMLInputElement>(null);
@@ -257,13 +258,17 @@ export function OpenDialog({ onClose }: { onClose: () => void }) {
       <ul className="maplist">
         {maps === null && <li>Chargement…</li>}
         {maps?.length === 0 && <li>Aucune carte pour l'instant.</li>}
-        {maps?.map((m) => (
-          <li key={m.id}>
-            <Icon name="map" />
+        {maps &&
+          atlasTree(maps).map(({ map: m, depth }) => (
+          <li key={m.id} style={depth ? { marginLeft: Math.min(depth, 4) * 22 } : undefined} data-depth={depth}>
+            {depth > 0 ? <span aria-hidden style={{ color: 'var(--text-faint)' }}>↳</span> : <Icon name="map" />}
             <div className="grow">
               {m.name}
               <br />
-              <small>Modifiée le {new Date(m.updatedAt).toLocaleString('fr-FR')}</small>
+              <small>
+                Modifiée le {new Date(m.updatedAt).toLocaleString('fr-FR')}
+                {m.links > 0 && ` · ${m.links} lieu${m.links > 1 ? 'x' : ''} relié${m.links > 1 ? 's' : ''}`}
+              </small>
             </div>
             {m.id === currentId ? (
               <small>ouverte</small>
@@ -272,12 +277,7 @@ export function OpenDialog({ onClose }: { onClose: () => void }) {
                 <button
                   className="secondary"
                   onClick={async () => {
-                    await flushSave();
-                    const doc = await getMap(m.id);
-                    if (doc) {
-                      useEditor.getState().loadDoc(doc);
-                      onClose();
-                    }
+                    if (await openMapById(m.id)) onClose();
                   }}
                 >
                   Ouvrir
@@ -300,7 +300,7 @@ export function OpenDialog({ onClose }: { onClose: () => void }) {
       </ul>
       <div className="callout">
         <div>
-          Tu as un fichier <b>.carte</b> ? Il contient la carte et tes images importées.
+          Tu as un fichier <b>.carte</b> ? Il contient la carte, tes images importées et toutes les cartes reliées en zoom (l'atlas).
           <div style={{ marginTop: 8 }}>
             <button className="secondary" onClick={() => file.current?.click()}>
               Ouvrir un fichier .carte
@@ -503,6 +503,7 @@ const SHORTCUTS: [string, string][] = [
   ['Flèches', 'Déplacer d\'une case (Maj : ¼ de case)'],
   ['G', 'Afficher / masquer la grille'],
   ['Maj (pendant un tracé)', 'Sans magnétisme'],
+  ['Double-clic', 'Sur un lieu relié (pastille loupe) : ouvrir sa carte de détail'],
 ];
 
 export function HelpDialog({ onClose }: { onClose: () => void }) {

@@ -7,6 +7,7 @@ import type { MapDoc } from '../model/types';
  *  - map.json      : le document
  *  - assets.json   : la description des images importées utilisées
  *  - assets/<id>   : ces images
+ *  - atlas/<id>.json : les autres cartes de l'atlas (cartes reliées en zoom)
  */
 export interface PackedAsset {
   id: string;
@@ -18,9 +19,10 @@ export interface PackedAsset {
 
 export const CARTE_MIME = 'application/x-carte+zip';
 
-export async function packCarte(doc: MapDoc, assets: PackedAsset[]): Promise<Blob> {
+export async function packCarte(doc: MapDoc, assets: PackedAsset[], atlas: MapDoc[] = []): Promise<Blob> {
   const zip = new JSZip();
   zip.file('map.json', JSON.stringify(doc));
+  for (const m of atlas) if (m.id !== doc.id) zip.file(`atlas/${m.id}.json`, JSON.stringify(m));
   zip.file(
     'assets.json',
     JSON.stringify(assets.map(({ id, name, tags, footprint, blob }) => ({ id, name, tags, footprint, type: blob.type }))),
@@ -29,7 +31,7 @@ export async function packCarte(doc: MapDoc, assets: PackedAsset[]): Promise<Blo
   return zip.generateAsync({ type: 'blob', mimeType: CARTE_MIME, compression: 'DEFLATE' });
 }
 
-export async function unpackCarte(data: Blob | ArrayBuffer | Uint8Array): Promise<{ doc: MapDoc; assets: PackedAsset[] }> {
+export async function unpackCarte(data: Blob | ArrayBuffer | Uint8Array): Promise<{ doc: MapDoc; assets: PackedAsset[]; atlas: MapDoc[] }> {
   let zip: JSZip;
   try {
     zip = await JSZip.loadAsync(data);
@@ -50,13 +52,21 @@ export async function unpackCarte(data: Blob | ArrayBuffer | Uint8Array): Promis
       assets.push({ id: a.id, name: a.name, tags: a.tags ?? [], footprint: a.footprint, blob: new Blob([bytes as BlobPart], { type: a.type || 'image/png' }) });
     }
   }
-  return { doc, assets };
+  const atlas: MapDoc[] = [];
+  for (const f of zip.file(/^atlas\/[^/]+\.json$/)) {
+    try {
+      atlas.push(normalizeDoc(JSON.parse(await f.async('string'))));
+    } catch {
+      // une carte abîmée ne doit pas empêcher d'ouvrir les autres
+    }
+  }
+  return { doc, assets, atlas };
 }
 
-/** Ids des assets importés utilisés par la carte */
-export function usedAssetIds(doc: MapDoc): Set<string> {
+/** Ids des assets importés utilisés par la carte (ou par toutes les cartes données) */
+export function usedAssetIds(doc: MapDoc | MapDoc[]): Set<string> {
   const ids = new Set<string>();
-  for (const lv of doc.levels) for (const o of lv.objects) ids.add(o.assetId);
+  for (const d of Array.isArray(doc) ? doc : [doc]) for (const lv of d.levels) for (const o of lv.objects) ids.add(o.assetId);
   return ids;
 }
 

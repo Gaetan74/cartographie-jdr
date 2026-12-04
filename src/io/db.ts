@@ -61,9 +61,29 @@ export async function loadLastMap(): Promise<MapDoc | null> {
   return newest?.doc ?? null;
 }
 
-export async function listMaps(): Promise<Pick<StoredMap, 'id' | 'name' | 'updatedAt'>[]> {
+export interface MapSummary {
+  id: string;
+  name: string;
+  updatedAt: number;
+  /** Carte « au-dessus » dans l'atlas */
+  parentId?: string;
+  /** Nombre de lieux reliés à une autre carte */
+  links: number;
+}
+
+export async function listMaps(): Promise<MapSummary[]> {
   const all = await db.maps.orderBy('updatedAt').reverse().toArray();
-  return all.map(({ id, name, updatedAt }) => ({ id, name, updatedAt }));
+  return all.map(({ id, name, updatedAt, doc }) => ({
+    id,
+    name,
+    updatedAt,
+    parentId: doc.parentId,
+    links: doc.levels.reduce((n, lv) => n + lv.objects.filter((o) => o.link).length + lv.labels.filter((l) => l.link).length, 0),
+  }));
+}
+
+export async function getAllMaps(): Promise<MapDoc[]> {
+  return (await db.maps.toArray()).map((m) => m.doc);
 }
 
 export async function getMap(id: string): Promise<MapDoc | null> {

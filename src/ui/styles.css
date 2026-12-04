@@ -115,6 +115,7 @@ input[type='checkbox'] { accent-color: var(--accent); }
 .mapwrap { flex: 1 1 auto; display: flex; flex-direction: column; min-width: 0; background: var(--bg-deep); }
 .canvas-host { flex: 1 1 auto; position: relative; min-height: 0; overflow: hidden; }
 .canvas-host canvas { display: block; outline: none; }
+.canvas-host.linkhover canvas { cursor: zoom-in !important; }
 .toolhint {
   position: absolute; left: 50%; top: 12px; transform: translateX(-50%); display: flex; gap: 10px; align-items: center;
   background: rgba(30,33,40,.94); border: 1px solid var(--border); border-radius: 999px; padding: 6px 14px; pointer-events: none; white-space: nowrap; max-width: 90%; overflow: hidden; text-overflow: ellipsis;
@@ -122,6 +123,15 @@ input[type='checkbox'] { accent-color: var(--accent); }
 .toolhint b { color: var(--accent); font-weight: 600; }
 .toolhint span { color: var(--text-dim); }
 .zoom-ctl { position: absolute; right: 12px; bottom: 12px; display: flex; gap: 4px; background: rgba(30,33,40,.94); border: 1px solid var(--border); border-radius: 8px; padding: 3px; }
+.atlasbar { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; padding: 5px 12px; background: var(--panel); border-bottom: 1px solid var(--border); color: var(--text-faint); font-size: 13px; min-width: 0; }
+.atlasbar ol { list-style: none; display: flex; align-items: center; gap: 4px; margin: 0; padding: 0; min-width: 0; overflow: hidden; }
+.atlasbar li { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+.atlasbar li + li::before { content: '›'; color: var(--text-faint); }
+.atlasbar .crumb { background: none; border: 0; padding: 2px 6px; border-radius: 6px; color: var(--accent); font: inherit; cursor: pointer; }
+.atlasbar .crumb:hover { background: var(--panel-2); text-decoration: underline; }
+.atlasbar .crumb.current { color: var(--text); cursor: default; font-weight: 600; }
+.atlasbar select { margin-left: auto; max-width: 220px; }
+.atlasbar button.small { padding: 3px 10px; font-size: 12px; }
 .statusbar { height: 30px; flex: 0 0 auto; display: flex; align-items: center; gap: 18px; padding: 0 12px; background: var(--panel); border-top: 1px solid var(--border); color: var(--text-faint); font-size: 12px; white-space: nowrap; overflow: hidden; }
 .statusbar label { display: flex; gap: 6px; align-items: center; color: var(--text-dim); }
 .statusbar .msg { color: var(--accent); overflow: hidden; text-overflow: ellipsis; }

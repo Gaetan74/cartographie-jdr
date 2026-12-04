@@ -5,6 +5,10 @@ import { terrainTile } from '../render/terrainTextures';
 import { currentLevel, useEditor } from '../state/store';
 import { gridFor } from '../model/geometry';
 import { gridLabel } from '../model/doc';
+import { ancestry, linkAt, linksOf } from '../model/atlas';
+import { getMap, listMaps } from '../io/db';
+import { followLink, openMapById } from '../io/actions';
+import { getAsset } from '../state/assets';
 import { Icon } from './icons';
 
 /** Instance unique de la vue d'édition, partagée avec le reste de l'interface */
@@ -24,6 +28,80 @@ const HINTS: Record<string, [string, string]> = {
   note: ['Notes MJ', 'Clique pour poser une note, cachée aux joueurs'],
   pan: ['Main', 'Glisse pour déplacer la vue · molette pour zoomer'],
 };
+
+/**
+ * Fil d'Ariane de l'atlas : de la carte du haut jusqu'à la carte ouverte,
+ * plus un raccourci vers les cartes reliées depuis celle-ci.
+ */
+function AtlasBar() {
+  const doc = useEditor((s) => s.doc);
+  const names = useEditor((s) => s.mapNames);
+  const mode = useEditor((s) => s.viewMode);
+  const [chain, setChain] = useState<{ id: string; name: string }[]>([]);
+  const childKey = linksOf(doc)
+    .filter((l) => mode === 'gm' || !l.link.gmOnly)
+    .map((l) => l.link.mapId)
+    .join(',');
+  // noms de toutes les cartes enregistrées, pour les liens et les pastilles
+  useEffect(() => {
+    let alive = true;
+    listMaps().then((maps) => {
+      if (!alive) return;
+      const next: Record<string, string> = {};
+      for (const m of maps) next[m.id] = m.name;
+      next[useEditor.getState().doc.id] = useEditor.getState().doc.name;
+      useEditor.getState().set({ mapNames: next });
+    });
+    return () => void (alive = false);
+  }, [doc.id, childKey]);
+  useEffect(() => {
+    let alive = true;
+    ancestry(doc, getMap).then((c) => alive && setChain(c));
+    return () => void (alive = false);
+  }, [doc.id, doc.parentId, doc.name]);
+  const children = [...new Set(childKey ? childKey.split(',') : [])];
+  if (chain.length < 2 && !children.length) return null;
+  const parent = chain.length >= 2 ? chain[chain.length - 2] : null;
+  return (
+    <nav className="atlasbar" aria-label="Atlas : cartes reliées">
+      <Icon name="map" size={14} />
+      <ol>
+        {chain.map((c, i) => (
+          <li key={c.id}>
+            {i < chain.length - 1 ? (
+              <button className="crumb" onClick={() => openMapById(c.id)}>
+                {c.name || 'Sans nom'}
+              </button>
+            ) : (
+              <span className="crumb current" aria-current="page">
+                {doc.name || 'Sans nom'}
+              </span>
+            )}
+          </li>
+        ))}
+      </ol>
+      {parent && (
+        <button className="secondary small" onClick={() => openMapById(parent.id)} title={`Revenir à « ${parent.name} »`}>
+          ↑ Remonter
+        </button>
+      )}
+      {children.length > 0 && (
+        <select
+          aria-label="Descendre vers une carte reliée"
+          value=""
+          onChange={(e) => e.target.value && followLink(e.target.value)}
+        >
+          <option value="">Cartes reliées ({children.length})…</option>
+          {children.map((id) => (
+            <option key={id} value={id} disabled={!(id in names)}>
+              {names[id] ?? 'Carte introuvable'}
+            </option>
+          ))}
+        </select>
+      )}
+    </nav>
+  );
+}
 
 export function MapView() {
   const host = useRef<HTMLDivElement>(null);
@@ -82,10 +160,15 @@ export function MapView() {
   const inside = cursor && cursor.x >= 0 && cursor.y >= 0 && cursor.x < doc.width && cursor.y < doc.height;
   const cell = cursor ? gridFor(doc.grid).cellAt(cursor) : null;
   const hex = doc.grid.type === 'hex';
+  const mapNames = useEditor((s) => s.mapNames);
+  const viewMode = useEditor((s) => s.viewMode);
+  const canFollow = tool === 'select' || tool === 'pan' || viewMode === 'player';
+  const hover = cursor && canFollow ? linkAt(currentLevel(useEditor.getState()), cursor, getAsset, viewMode) : null;
 
   return (
     <main className="mapwrap" aria-label="Carte">
-      <div className="canvas-host" ref={host} data-testid="canvas-host">
+      <AtlasBar />
+      <div className={`canvas-host${hover ? ' linkhover' : ''}`} ref={host} data-testid="canvas-host">
         <div className="toolhint">
           <b>{title}</b>
           <span>{hint}</span>
@@ -121,6 +204,11 @@ export function MapView() {
         <span>
           {levelName} · {doc.width} × {doc.height} cases
         </span>
+        {hover && (
+          <span className="msg" data-testid="link-hint">
+            Double-clic : ouvrir « {mapNames[hover.link.mapId] ?? 'carte introuvable'} »
+          </span>
+        )}
         {status && <span className="msg" role="status">{status}</span>}
       </div>
     </main>

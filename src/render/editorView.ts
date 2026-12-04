@@ -1,5 +1,7 @@
 import { Application, Container, Graphics } from 'pixi.js';
-import type { Vec2 } from '../model/types';
+import { linkAt, linkUsable } from '../model/atlas';
+import type { Level, Vec2 } from '../model/types';
+import { followLink } from '../io/actions';
 import { getAsset } from '../state/assets';
 import { currentLevel, useEditor } from '../state/store';
 import { createTools, placeObjectAt, type PointerInfo, type Tool } from '../tools/tools';
@@ -148,8 +150,39 @@ export class EditorView {
     b.rect(0, 0, s.doc.width * CELL, s.doc.height * CELL).fill(0x2a2d33);
     this.overlay.clear();
     this.overlay.rect(0, 0, s.doc.width * CELL, s.doc.height * CELL).stroke({ width: 2 * pixel, color: 0x000000, alpha: 0.6 });
+    this.drawLinkBadges(level, s.viewMode, s.mapNames, pixel);
     this.tools.select.overlay(this.overlay); // sélection, toujours visible
     if (this.activeTool && this.activeTool !== this.tools.select) this.activeTool.overlay(this.overlay);
+  }
+
+  /**
+   * Pastille « loupe » sur chaque lieu relié à une autre carte (rouge si
+   * la carte n'existe plus). Repère d'éditeur : jamais dans les exports.
+   */
+  private drawLinkBadges(level: Level, mode: 'gm' | 'player', names: Record<string, string>, pixel: number) {
+    const g = this.overlay;
+    const shown = (layerId: string) => {
+      const l = level.layers.find((x) => x.id === layerId);
+      return !!l && l.visible && (mode === 'gm' || l.playerVisible);
+    };
+    const badge = (x: number, y: number, missing: boolean, gmOnly: boolean) => {
+      const r = 9 * pixel;
+      g.circle(x, y, r + 2 * pixel).fill({ color: 0x101216, alpha: 0.85 });
+      g.circle(x, y, r).fill(missing ? 0xe07a6a : gmOnly ? 0x9aa0aa : 0xe0a458);
+      g.circle(x - 1.5 * pixel, y - 1.5 * pixel, 3.6 * pixel).stroke({ width: 1.8 * pixel, color: 0x1a1408 });
+      g.moveTo(x + 1.2 * pixel, y + 1.2 * pixel).lineTo(x + 4.6 * pixel, y + 4.6 * pixel).stroke({ width: 2.2 * pixel, color: 0x1a1408, cap: 'round' });
+    };
+    for (const o of level.objects) {
+      if (!linkUsable(o.link, mode) || !shown(o.layerId)) continue;
+      const a = getAsset(o.assetId);
+      const w = (a?.footprint.w ?? 1) * o.scale;
+      const h = (a?.footprint.h ?? 1) * o.scale;
+      badge((o.position.x + w * 0.42) * CELL, (o.position.y - h * 0.42) * CELL, !(o.link.mapId in names), !!o.link.gmOnly);
+    }
+    for (const l of level.labels) {
+      if (!linkUsable(l.link, mode) || !shown(l.layerId)) continue;
+      badge(l.position.x * CELL, (l.position.y - l.size * 0.75) * CELL, !(l.link.mapId in names), !!l.link.gmOnly);
+    }
   }
 
   private info(e: PointerEvent | MouseEvent): PointerInfo {
@@ -210,6 +243,16 @@ export class EditorView {
     };
     on(canvas, 'pointerup', end);
     on(canvas, 'pointercancel', end);
+    // double-clic sur un lieu relié : on descend dans sa carte
+    on(canvas, 'dblclick', (e) => {
+      const s = useEditor.getState();
+      if (s.tool !== 'select' && s.tool !== 'pan' && s.viewMode !== 'player') return;
+      const hit = linkAt(currentLevel(s), this.clientToCell(e.clientX, e.clientY), getAsset, s.viewMode);
+      if (!hit) return;
+      e.preventDefault();
+      s.cancelGesture();
+      followLink(hit.link.mapId);
+    });
     on(canvas, 'pointerleave', () => {
       this.onCursor?.(null);
     });
