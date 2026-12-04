@@ -124,3 +124,18 @@ export async function importImages(files: FileList | File[], pxPerCell = 200): P
   else if (added.length) st().set({ status: `${added.length} image(s) ajoutée(s) à « Mes assets ».` });
   return added;
 }
+
+/** Range un objet généré par IA dans « Mes assets » et le prend en main pour le poser */
+export async function addGeneratedAsset(a: { blob: Blob; name: string; tags: string[]; footprint: { w: number; h: number }; description: string; model: string }): Promise<AssetDef> {
+  const def = await putUserAsset({
+    id: uid('ia'),
+    name: a.name,
+    tags: a.tags,
+    footprint: a.footprint,
+    blob: a.blob,
+    createdAt: Date.now(),
+    origin: { kind: 'ia', description: a.description, model: a.model },
+  });
+  st().set({ userAssets: await loadUserAssets() });
+  return def;
+}

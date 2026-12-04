@@ -22,7 +22,7 @@ export function Dialog({ title, onClose, children, labelledBy = 'dlg-title' }: {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', onKey);
-    ref.current?.querySelector<HTMLElement>('input, select, button.primary')?.focus();
+    ref.current?.querySelector<HTMLElement>('input, textarea, select, button.primary')?.focus();
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
   return (
