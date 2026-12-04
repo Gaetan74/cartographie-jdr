@@ -282,10 +282,11 @@ export function generateDungeon(opts: DungeonOptions): MapDoc {
 
   // ── 8. Mobilier ──
   const noteRng = makeRng(`donjon-notes:${opts.seed}`);
+  const usedTexts = new Set<string>();
   for (const r of kept) {
     const f = new Furnisher(b, rng, r, doorCells.get(r));
     furnishRoom(f, r, rng, density);
-    b.note({ x: r.x + 0.6, y: r.y + 0.6 }, ROLE_NAMES[r.role], { number: r.index, text: roomNoteText(noteRng, r.role) });
+    b.note({ x: r.x + 0.6, y: r.y + 0.6 }, ROLE_NAMES[r.role], { number: r.index, text: roomNoteText(noteRng, r.role, usedTexts) });
   }
   // débris dans les couloirs
   const corridorCells: [number, number][] = [];

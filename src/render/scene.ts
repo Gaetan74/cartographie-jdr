@@ -519,31 +519,31 @@ export class MapScene {
       const g = new Graphics();
       const seal = note.playerVisible ? 0x2f6b3a : 0x8a2a1a;
       if (note.number !== undefined) {
-        g.circle(0, 2, 21).fill({ color: 0x000000, alpha: 0.35 });
-        g.circle(0, 0, 20).fill(seal).stroke({ width: 3, color: 0xf6eedc });
-        g.circle(0, 0, 15).stroke({ width: 1.5, color: 0xf6eedc, alpha: 0.55 });
+        g.circle(0, 3, 31).fill({ color: 0x000000, alpha: 0.35 });
+        g.circle(0, 0, 30).fill(seal).stroke({ width: 4, color: 0xf6eedc });
+        g.circle(0, 0, 23).stroke({ width: 2, color: 0xf6eedc, alpha: 0.55 });
         pin.addChild(g);
         const num = new Text({
           text: String(note.number),
-          style: { fontFamily: 'Georgia, serif', fontWeight: 'bold', fontSize: note.number >= 100 ? 15 : 20, fill: 0xffffff },
+          style: { fontFamily: 'Georgia, serif', fontWeight: 'bold', fontSize: note.number >= 100 ? 24 : 32, fill: 0xffffff },
         });
         num.anchor.set(0.5);
         num.position.set(0, 1);
         pin.addChild(num);
       } else {
-        g.circle(0, 0, 14).fill(seal).stroke({ width: 3, color: 0xf6eedc });
-        g.circle(0, 0, 4).fill(0xf6eedc);
+        g.circle(0, 0, 20).fill(seal).stroke({ width: 4, color: 0xf6eedc });
+        g.circle(0, 0, 6).fill(0xf6eedc);
         pin.addChild(g);
       }
       if (how === 'full') {
         const title = note.title.trim() || 'Note';
         const label = new Text({
           text: title.length > 48 ? title.slice(0, 45) + '…' : title,
-          style: { fontFamily: 'Inter, sans-serif', fontSize: 19, fill: 0xf3e9d8, wordWrap: true, wordWrapWidth: 300 },
+          style: { fontFamily: 'Inter, sans-serif', fontSize: 26, fill: 0xf3e9d8, wordWrap: true, wordWrapWidth: 380 },
         });
         const bg = new Graphics();
-        bg.roundRect(26, -label.height / 2 - 6, label.width + 20, label.height + 12, 6).fill({ color: 0x1e2128, alpha: 0.88 });
-        label.position.set(36, -label.height / 2);
+        bg.roundRect(36, -label.height / 2 - 6, label.width + 22, label.height + 12, 7).fill({ color: 0x1e2128, alpha: 0.88 });
+        label.position.set(47, -label.height / 2);
         pin.addChild(bg, label);
       }
       this.notesRoot.addChild(pin);

@@ -54,9 +54,12 @@ const ROOM: Record<string, readonly (readonly string[])[]> = {
   ],
 };
 
-/** Amorce d'une salle de donjon */
-export function roomNoteText(rng: Rng, role: string): string {
-  return fill(rng, ROOM[role] ?? ROOM.vide);
+/** Amorce d'une salle de donjon ; `used` évite deux salles au texte identique */
+export function roomNoteText(rng: Rng, role: string, used?: Set<string>): string {
+  let text = fill(rng, ROOM[role] ?? ROOM.vide);
+  for (let i = 0; used?.has(text) && i < 6; i++) text = fill(rng, ROOM[role] ?? ROOM.vide);
+  used?.add(text);
+  return text;
 }
 
 const CAVE: Record<'camp' | 'loot' | 'lair', readonly (readonly string[])[]> = {

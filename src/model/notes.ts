@@ -272,7 +272,7 @@ export function notesToHtml(title: string, maps: NotesBookMap[], opts: NotesBook
 ${opts.printButton ? '<div class="noprint"><button onclick="window.print()">Imprimer ou enregistrer en PDF</button></div>' : ''}
 <main>
 <h1>${escapeHtml(title)}</h1>
-<p class="sub">Livret du MJ · ${total} note${total > 1 ? 's' : ''} · ne pas montrer aux joueurs</p>
+<p class="sub">${total} note${total > 1 ? 's' : ''} · ne pas montrer aux joueurs</p>
 ${body}
 </main>
 </body>
