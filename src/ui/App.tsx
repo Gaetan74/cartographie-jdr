@@ -5,6 +5,7 @@ import { canSavePrefab } from '../io/prefabs';
 import { isTyping } from '../render/editorView';
 import { useEditor, type ToolId } from '../state/store';
 import { deleteSelection, duplicateSelection } from '../tools/tools';
+import { AiAssetDialog } from './AiAssetDialog';
 import { ExportDialog, GenerateDialog, HelpDialog, NewMapDialog, OpenDialog, SavePrefabDialog } from './Dialogs';
 import { Icon } from './icons';
 import { LeftPanel } from './LeftPanel';
@@ -113,6 +114,7 @@ export function App() {
   const canRedo = useEditor((s) => s.future.length > 0);
   const hasSelection = useEditor((s) => s.selection.length > 0);
   const savePrefabOpen = useEditor((s) => s.savePrefabOpen);
+  const aiAssetOpen = useEditor((s) => s.aiAssetOpen);
   const { set, undo, redo } = useEditor.getState();
   useAutosave();
 
@@ -134,7 +136,7 @@ export function App() {
   // raccourcis clavier
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (dialog || useEditor.getState().savePrefabOpen) return;
+      if (dialog || useEditor.getState().savePrefabOpen || useEditor.getState().aiAssetOpen) return;
       const ctrl = e.ctrlKey || e.metaKey;
       const k = e.key.toLowerCase();
       // Enregistrer et exporter marchent même pendant une saisie
@@ -200,6 +202,7 @@ export function App() {
               { label: 'Nouvelle carte…', run: () => setDialog('new') },
               { label: 'Générer une carte…', run: () => setDialog('generate') },
               { label: 'Ouvrir…', run: () => setDialog('open') },
+              { label: 'Créer un objet avec l\'IA…', run: () => set({ aiAssetOpen: true }) },
               'sep',
               { label: 'Enregistrer le fichier .carte', kbd: 'Ctrl+S', run: () => saveCarteFile() },
               { label: 'Exporter l\'image…', kbd: 'Ctrl+E', run: () => setDialog('export') },
@@ -283,6 +286,7 @@ export function App() {
       {dialog === 'export' && <ExportDialog onClose={() => setDialog(null)} />}
       {dialog === 'help' && <HelpDialog onClose={() => setDialog(null)} />}
       {savePrefabOpen && <SavePrefabDialog onClose={() => set({ savePrefabOpen: false })} />}
+      {aiAssetOpen && <AiAssetDialog onClose={() => set({ aiAssetOpen: false })} />}
     </div>
   );
 }

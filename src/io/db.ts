@@ -17,6 +17,8 @@ export interface StoredAsset {
   footprint: { w: number; h: number };
   blob: Blob;
   createdAt: number;
+  /** Objet créé par IA : description et modèle, pour le retrouver ou le refaire */
+  origin?: { kind: 'ia'; description: string; model: string };
 }
 
 class CartoDB extends Dexie {

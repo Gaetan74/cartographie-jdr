@@ -82,6 +82,8 @@ export interface EditorState {
   prefabMirror: boolean;
   /** Fenêtre « Enregistrer comme prefab » ouverte */
   savePrefabOpen: boolean;
+  /** Fenêtre « Créer un objet avec l'IA » ouverte */
+  aiAssetOpen: boolean;
   status: string;
   lastSavedAt: number | null;
 
@@ -149,6 +151,7 @@ export const useEditor = create<EditorState>()((set, get) => ({
   prefabRotation: 0,
   prefabMirror: false,
   savePrefabOpen: false,
+  aiAssetOpen: false,
   status: '',
   lastSavedAt: null,
 

@@ -405,9 +405,14 @@ function Library() {
       >
         Dépose tes PNG / WebP ici
         <br />
-        <button className="secondary" style={{ marginTop: 8 }} onClick={() => fileInput.current?.click()}>
-          Importer mes images
-        </button>
+        <div style={{ display: 'flex', gap: 6, justifyContent: 'center', flexWrap: 'wrap', marginTop: 8 }}>
+          <button className="secondary" onClick={() => fileInput.current?.click()}>
+            Importer mes images
+          </button>
+          <button className="secondary" data-testid="open-ai-asset" title="Décris un objet, l'IA le dessine dans le style de la carte" onClick={() => useEditor.getState().set({ aiAssetOpen: true })}>
+            ✨ Créer avec l’IA
+          </button>
+        </div>
         <input
           ref={fileInput}
           type="file"
