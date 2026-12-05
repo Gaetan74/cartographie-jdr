@@ -1,8 +1,9 @@
 name: Publier sur GitHub Pages
 
+# Lancement à la main seulement (onglet Actions › « Publier sur GitHub Pages » › Run workflow).
+# GitHub Pages doit d'abord être activé : Settings › Pages › Source : GitHub Actions
+# (sur un dépôt privé, il faut un compte GitHub Pro). Sans cela, l'étape deploy échoue en 404.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
