@@ -27,6 +27,8 @@ const paths: Record<string, string> = {
   rotate: 'M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5',
   mirror: 'M12 3v18M8 7l-5 5 5 5zM16 7l5 5-5 5z',
   map: 'M3 7l6-3 6 3 6-3v13l-6 3-6-3-6 3z M9 4v13M15 7v13',
+  download: 'M12 4v12M7 11l5 5 5-5M4 20h16',
+  prefab: 'M3 10l6-5 6 5v10H3zM7 20v-5h4v5M15 8l3-2.5L21 8v12h-6',
 };
 
 export function Icon({ name, size = 18 }: { name: keyof typeof paths | string; size?: number }) {

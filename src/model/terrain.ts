@@ -92,7 +92,7 @@ function smooth(t: number) {
   return x * x * (3 - 2 * x);
 }
 
-function setWeight(layer: TerrainLayer, sx: number, sy: number, v: number) {
+export function setWeight(layer: TerrainLayer, sx: number, sy: number, v: number) {
   const cx = Math.floor(sx / TERRAIN_CHUNK);
   const cy = Math.floor(sy / TERRAIN_CHUNK);
   const key = chunkKey(cx, cy);

@@ -1,4 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie';
+import type { Prefab } from '../model/prefab';
 import type { AssetDef, MapDoc } from '../model/types';
 
 export interface StoredMap {
@@ -22,6 +23,7 @@ class CartoDB extends Dexie {
   maps!: EntityTable<StoredMap, 'id'>;
   assets!: EntityTable<StoredAsset, 'id'>;
   meta!: EntityTable<{ key: string; value: string }, 'key'>;
+  prefabs!: EntityTable<Prefab, 'id'>;
 
   constructor() {
     super('cartographie-jdr');
@@ -29,6 +31,13 @@ class CartoDB extends Dexie {
       maps: 'id, updatedAt',
       assets: 'id, createdAt',
       meta: 'key',
+    });
+    // v2 : bibliothèque de prefabs
+    this.version(2).stores({
+      maps: 'id, updatedAt',
+      assets: 'id, createdAt',
+      meta: 'key',
+      prefabs: 'id, createdAt',
     });
   }
 }
@@ -93,4 +102,16 @@ export async function deleteUserAsset(id: string): Promise<void> {
   const url = urlCache.get(id);
   if (url) URL.revokeObjectURL(url);
   urlCache.delete(id);
+}
+
+export async function loadUserPrefabs(): Promise<Prefab[]> {
+  return db.prefabs.orderBy('createdAt').toArray();
+}
+
+export async function putUserPrefab(p: Prefab): Promise<void> {
+  await db.prefabs.put(p);
+}
+
+export async function deleteUserPrefab(id: string): Promise<void> {
+  await db.prefabs.delete(id);
 }

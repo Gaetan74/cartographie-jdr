@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { saveCarteFile } from '../io/actions';
-import { loadLastMap, loadUserAssets, saveMap } from '../io/db';
+import { loadLastMap, loadUserAssets, loadUserPrefabs, saveMap } from '../io/db';
+import { canSavePrefab } from '../io/prefabs';
 import { isTyping } from '../render/editorView';
 import { useEditor, type ToolId } from '../state/store';
 import { deleteSelection, duplicateSelection } from '../tools/tools';
-import { ExportDialog, GenerateDialog, HelpDialog, NewMapDialog, OpenDialog } from './Dialogs';
+import { ExportDialog, GenerateDialog, HelpDialog, NewMapDialog, OpenDialog, SavePrefabDialog } from './Dialogs';
 import { Icon } from './icons';
 import { LeftPanel } from './LeftPanel';
 import { editorRef, MapView } from './MapView';
@@ -21,6 +22,7 @@ const TOOLS: { id: ToolId; label: string; key: string; icon: string }[] = [
   { id: 'terrain', label: 'Pinceau de terrain', key: 'B', icon: 'terrain' },
   { id: 'scatter', label: 'Semis : forêts, montagnes…', key: 'S', icon: 'scatter' },
   { id: 'object', label: 'Objets', key: 'O', icon: 'object' },
+  { id: 'prefab', label: 'Prefabs : bâtiments et groupes tout faits', key: 'M', icon: 'prefab' },
   { id: 'label', label: 'Textes et noms de lieux', key: 'T', icon: 'label' },
   { id: 'light', label: 'Lumières', key: 'L', icon: 'light' },
   { id: 'note', label: 'Notes MJ', key: 'N', icon: 'note' },
@@ -110,6 +112,7 @@ export function App() {
   const canUndo = useEditor((s) => s.past.length > 0);
   const canRedo = useEditor((s) => s.future.length > 0);
   const hasSelection = useEditor((s) => s.selection.length > 0);
+  const savePrefabOpen = useEditor((s) => s.savePrefabOpen);
   const { set, undo, redo } = useEditor.getState();
   useAutosave();
 
@@ -117,8 +120,8 @@ export function App() {
   useEffect(() => {
     (async () => {
       try {
-        const [doc, assets] = await Promise.all([loadLastMap(), loadUserAssets()]);
-        set({ userAssets: assets });
+        const [doc, assets, prefabs] = await Promise.all([loadLastMap(), loadUserAssets(), loadUserPrefabs()]);
+        set({ userAssets: assets, userPrefabs: prefabs });
         if (doc) useEditor.getState().loadDoc(doc);
         else await saveMap(useEditor.getState().doc);
       } catch (e) {
@@ -131,7 +134,7 @@ export function App() {
   // raccourcis clavier
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (dialog) return;
+      if (dialog || useEditor.getState().savePrefabOpen) return;
       const ctrl = e.ctrlKey || e.metaKey;
       const k = e.key.toLowerCase();
       // Enregistrer et exporter marchent même pendant une saisie
@@ -210,6 +213,8 @@ export function App() {
               'sep',
               { label: 'Dupliquer', kbd: 'Ctrl+D', run: duplicateSelection, disabled: !hasSelection },
               { label: 'Supprimer', kbd: 'Suppr', run: deleteSelection, disabled: !hasSelection },
+              'sep',
+              { label: 'Enregistrer la sélection comme prefab…', run: () => set({ savePrefabOpen: true }), disabled: !hasSelection || !canSavePrefab() },
             ]}
           />
           <Menu
@@ -277,6 +282,7 @@ export function App() {
       {dialog === 'open' && <OpenDialog onClose={() => setDialog(null)} />}
       {dialog === 'export' && <ExportDialog onClose={() => setDialog(null)} />}
       {dialog === 'help' && <HelpDialog onClose={() => setDialog(null)} />}
+      {savePrefabOpen && <SavePrefabDialog onClose={() => set({ savePrefabOpen: false })} />}
     </div>
   );
 }

@@ -7,6 +7,7 @@ import { NO_DECOR } from '../model/doc';
 import { currentLevel, useEditor } from '../state/store';
 import { deleteSelection, mirrorSelection, rotateSelection } from '../tools/tools';
 import { Icon } from './icons';
+import { canSavePrefab } from '../io/prefabs';
 
 function countFor(level: Level, layerId: string, kind: string): number {
   switch (kind) {
@@ -465,12 +466,25 @@ function Readiness() {
   );
 }
 
+function SaveAsPrefab() {
+  const selection = useEditor((s) => s.selection);
+  if (!selection.length || !canSavePrefab()) return null;
+  return (
+    <div className="panel-section">
+      <button className="secondary" onClick={() => useEditor.getState().set({ savePrefabOpen: true })} title="Garder ce groupe pour le reposer d'un clic, sur cette carte ou une autre">
+        <Icon name="prefab" size={14} /> Enregistrer comme prefab…
+      </button>
+    </div>
+  );
+}
+
 export function RightPanel() {
   return (
     <aside className="sidepanel right" aria-label="Calques et propriétés">
       <Layers />
       <div className="panel-section grow" style={{ padding: 0 }}>
         <Properties />
+        <SaveAsPrefab />
       </div>
       <Readiness />
     </aside>

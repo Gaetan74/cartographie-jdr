@@ -10,6 +10,7 @@ import { terrainTile } from '../render/terrainTextures';
 import { forgetAssetTexture } from '../render/assetTextures';
 import { useEditor } from '../state/store';
 import { Icon } from './icons';
+import { PrefabPanel } from './PrefabPanel';
 
 function Slider(props: { label: string; value: number; min: number; max: number; step: number; format?: (v: number) => string; onChange: (v: number) => void }) {
   return (
@@ -421,7 +422,7 @@ export function LeftPanel() {
       {tool === 'path' && <PathOptions />}
       {tool === 'scatter' && <ScatterOptions />}
       {tool === 'label' && <LabelOptions />}
-      <Library />
+      {tool === 'prefab' ? <PrefabPanel /> : <Library />}
     </aside>
   );
 }
