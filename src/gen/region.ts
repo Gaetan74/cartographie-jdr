@@ -1,7 +1,11 @@
 // Région : relief, côtes, climats, rivières qui descendent vers la mer,
 // villes reliées par des routes, forêts et montagnes semées, noms de lieux.
 import { SCATTER_SETS } from '../assets/builtin';
-import { REGION_DECOR, createDoc } from '../model/doc';
+import { REGION_DECOR, createDoc, withGridChoice, type GridChoice } from '../model/doc';
+import { gridFor, hexOrientation } from '../model/geometry';
+import { hexAt, hexCenter, hexesWithCenterInMap } from '../model/hex';
+import { hexScatterItems } from '../model/hexScatter';
+import { BUILTIN_ASSETS } from '../assets/builtin';
 import type { MapDoc, Vec2 } from '../model/types';
 import { Grid, LevelBuilder, chaikin, components, decimate, dist, distanceToPolyline, gridPath, paintWhere } from './common';
 import { ofName, placeName, realmName, uniqueNames } from './names';
@@ -22,6 +26,8 @@ export interface RegionOptions {
   height: number;
   density: number;
   shape: RegionShape;
+  /** Grille hexagonale : un terrain et un symbole (ou un bosquet) par hexagone */
+  grid?: GridChoice;
 }
 
 type Biome = 'sea' | 'pics' | 'montagnes' | 'collines' | 'desert' | 'marais' | 'coniferes' | 'feuillus' | 'plaine';
@@ -49,7 +55,11 @@ export function generateRegion(opts: RegionOptions): MapDoc {
   const names = uniqueNames(rng, placeName);
   const realm = realmName(rng);
   const doc = createDoc({ name: `Royaume ${ofName(realm)}`, width: W, height: H });
-  doc.grid = { type: 'square', cellDistance: 5, unit: 'km' };
+  doc.grid = withGridChoice({ type: 'square', cellDistance: 5, unit: 'km' }, opts.grid ?? 'square');
+  const hexO = doc.grid.type === 'hex' ? hexOrientation(doc.grid) : null;
+  const geo = gridFor(doc.grid);
+  /** Sur une grille hexagonale, les lieux se posent au centre des hexagones */
+  const onGrid = (p: Vec2): Vec2 => (hexO ? geo.snapCenter(p) : p);
   doc.decor = { ...REGION_DECOR };
   const level = doc.levels[0];
   level.name = 'Région';
@@ -112,6 +122,16 @@ export function generateRegion(opts: RegionOptions): MapDoc {
       biome.set(x, y, bm);
     }
 
+  /** Biome d'un point : celui de sa case, ou (hexagones) celui du centre de son hexagone */
+  const biomeAt = (x: number, y: number): Biome => {
+    if (hexO) {
+      const h = hexAt(hexO, { x, y });
+      const c = hexCenter(hexO, h.col, h.row);
+      return biome.get(Math.max(0, Math.min(W - 1, Math.floor(c.x))), Math.max(0, Math.min(H - 1, Math.floor(c.y))), 'plaine');
+    }
+    return biome.get(Math.floor(x), Math.floor(y), 'sea');
+  };
+
   // ── Sol peint ──
   const bilinear = (g: (x: number, y: number) => number, x: number, y: number) => {
     const fx = x - 0.5;
@@ -123,11 +143,20 @@ export function generateRegion(opts: RegionOptions): MapDoc {
     return g(x0, y0) * (1 - tx) * (1 - ty) + g(x0 + 1, y0) * tx * (1 - ty) + g(x0, y0 + 1) * (1 - tx) * ty + g(x0 + 1, y0 + 1) * tx * ty;
   };
   const is = (set: Biome[]) => (x: number, y: number) => (set.includes(biome.get(Math.max(0, Math.min(W - 1, x)), Math.max(0, Math.min(H - 1, y)), 'plaine')) ? 1 : 0);
+  /** Hexagones : part du point (sous-case) couverte par les hexagones du biome, sans escalier */
+  const Q = 1 / 16;
+  const inHexes = (set: Biome[], x: number, y: number) =>
+    ((set.includes(biomeAt(x - Q, y - Q)) ? 1 : 0) + (set.includes(biomeAt(x + Q, y - Q)) ? 1 : 0) + (set.includes(biomeAt(x - Q, y + Q)) ? 1 : 0) + (set.includes(biomeAt(x + Q, y + Q)) ? 1 : 0)) / 4;
+  const zone = (set: Biome[], x: number, y: number) => (hexO ? inHexes(set, x, y) : bilinear(is(set), x, y));
   paintWhere(level, W, H, 'grass', (x, y) => smooth(0.45, 0.65, moist(x, y)) * 0.8 * (elev(x, y) >= sea ? 1 : 0));
-  paintWhere(level, W, H, 'dirt', (x, y) => bilinear(is(['montagnes', 'collines', 'pics']), x, y) * 0.55);
-  paintWhere(level, W, H, 'desert', (x, y) => bilinear(is(['desert']), x, y));
-  paintWhere(level, W, H, 'marsh', (x, y) => bilinear(is(['marais']), x, y) * 0.9);
-  paintWhere(level, W, H, 'snow', (x, y) => bilinear(is(['pics']), x, y) * 0.7);
+  if (hexO) {
+    // forêts : un sous-bois plus sombre, pour qu'on lise le terrain de chaque hexagone
+    paintWhere(level, W, H, 'grass', (x, y) => zone(['feuillus', 'coniferes'], x, y) * 0.75);
+  }
+  paintWhere(level, W, H, 'dirt', (x, y) => zone(['montagnes', 'collines', 'pics'], x, y) * (hexO ? 0.7 : 0.55));
+  paintWhere(level, W, H, 'desert', (x, y) => zone(['desert'], x, y));
+  paintWhere(level, W, H, 'marsh', (x, y) => zone(['marais'], x, y) * 0.9);
+  paintWhere(level, W, H, 'snow', (x, y) => zone(['pics'], x, y) * 0.7);
   paintWhere(level, W, H, 'sand', (x, y) => {
     const e = elev(x, y);
     return e >= sea && e < sea + (top - sea) * 0.03 ? 0.55 : 0;
@@ -208,7 +237,7 @@ export function generateRegion(opts: RegionOptions): MapDoc {
   const spacing = Math.max(6, Math.sqrt((W * H) / townCount) * 0.75);
   for (const c of candidates) {
     if (sites.length >= townCount) break;
-    const p = { x: c.x + 0.5, y: c.y + 0.5 };
+    const p = onGrid({ x: c.x + 0.5, y: c.y + 0.5 });
     if (sites.some((s) => dist(s.p, p) < spacing)) continue;
     const coastal = nearSea(c.x, c.y, 1) && water === 'ocean';
     const first = sites.length === 0;
@@ -223,7 +252,8 @@ export function generateRegion(opts: RegionOptions): MapDoc {
   for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) if (biome.get(x, y, 'sea') === 'montagnes' || biome.get(x, y, 'sea') === 'collines') mountainCells.push([x, y]);
   shuffle(rng, mountainCells);
   const minors: Site[] = [];
-  const addMinor = (p: Vec2, asset: string, name: string) => {
+  const addMinor = (at: Vec2, asset: string, name: string) => {
+    const p = onGrid(at);
     if ([...sites, ...minors].some((s) => dist(s.p, p) < 4.5)) return false;
     minors.push({ p, kind: 'lieu', asset, name });
     return true;
@@ -329,8 +359,9 @@ export function generateRegion(opts: RegionOptions): MapDoc {
     if (s.kind === 'port') continue;
     for (let k = 0; k < 3; k++) {
       const a = rng() * Math.PI * 2;
-      const p = { x: s.p.x + Math.cos(a) * randRange(rng, 1.8, 2.6), y: s.p.y + Math.sin(a) * randRange(rng, 1.6, 2.4) };
-      const bm = biome.get(Math.floor(p.x), Math.floor(p.y), 'sea');
+      const p = onGrid({ x: s.p.x + Math.cos(a) * randRange(rng, 1.8, 2.6), y: s.p.y + Math.sin(a) * randRange(rng, 1.6, 2.4) });
+      if (hexO && placed.some((q) => dist(q, p) < 0.5)) continue;
+      const bm = biomeAt(p.x, p.y);
       if (bm !== 'plaine' && bm !== 'feuillus') continue;
       if ([...rivers, ...roads].some((r) => distanceToPolyline(r, p) < 0.8)) continue;
       b.object(chance(rng, 0.75) ? 'r-champs' : 'r-vignes', p, { scale: 0.9 });
@@ -344,7 +375,26 @@ export function generateRegion(opts: RegionOptions): MapDoc {
   const scattered: { assetId: string; p: Vec2; scale: number; mirror: boolean }[] = [];
   const pts: Vec2[] = [...placed];
   const fill: Record<string, number> = { pics: 1, montagnes: 1, collines: 0.55, dunes: 0.35, marais: 0.6, coniferes: 1, feuillus: 1 };
-  const tries = W * H * 6;
+  if (hexO) {
+    // un symbole, ou un bosquet, au centre de chaque hexagone du biome
+    const footprint = (id: string) => BUILTIN_ASSETS.find((a) => a.id === id)?.footprint ?? { w: 1, h: 1 };
+    for (const cell of hexesWithCenterInMap(hexO, W, H)) {
+      const c = hexCenter(hexO, cell.col, cell.row);
+      const setId = sets[biomeAt(c.x, c.y)];
+      if (!setId) continue;
+      const set = SCATTER_SETS.find((x) => x.id === setId)!;
+      if (rng() > Math.min(1, fill[setId] * 1.6 * density)) continue;
+      // les lieux et les champs gardent leur hexagone
+      if (placed.some((q) => dist(q, c) < 0.55)) continue;
+      const single = set.spacing > 1;
+      if (single && lines.some((l) => distanceToPolyline(l, c) < 0.38)) continue;
+      for (const it of hexScatterItems(hexO, cell, set, { density, scale: 1, rand: rng, footprint })) {
+        if (!single && lines.some((l) => distanceToPolyline(l, it.position) < 0.3)) continue;
+        scattered.push({ assetId: it.assetId, p: it.position, scale: it.scale, mirror: it.mirror });
+      }
+    }
+  }
+  const tries = hexO ? 0 : W * H * 6;
   for (let t = 0; t < tries; t++) {
     const p = { x: rng() * W, y: rng() * H };
     const bm = biome.get(Math.floor(p.x), Math.floor(p.y), 'sea');
@@ -386,7 +436,7 @@ export function generateRegion(opts: RegionOptions): MapDoc {
     const putSea = (asset: string, minD: number, away: number, scale = 1) => {
       for (const [x, y] of deep) {
         if (distLand.get(x, y, 0) < minD) continue;
-        const p = { x: x + 0.5, y: y + 0.5 };
+        const p = onGrid({ x: x + 0.5, y: y + 0.5 });
         if (seaObjs.some((q) => dist(q, p) < away)) continue;
         seaObjs.push(p);
         b.object(asset, p, { scale, mirror: rng() < 0.5 });

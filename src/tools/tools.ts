@@ -6,6 +6,7 @@ import { uid, layerOfKind } from '../model/doc';
 import {
   dist,
   gridFor,
+  hexOrientation,
   nearestWallSegment,
   nearestWallVertex,
   openingGeometry,
@@ -14,7 +15,9 @@ import {
   snapObjectCenter,
   wallSegments,
 } from '../model/geometry';
-import { paintTerrain } from '../model/terrain';
+import { paintTerrain, paintTerrainHexes } from '../model/terrain';
+import { hexAt, hexCenter, hexCorners, hexesInRadius, type HexCell } from '../model/hex';
+import { hexScatterItems } from '../model/hexScatter';
 import { placePrefab, prefabOrigin, transformPrefab, type Prefab } from '../model/prefab';
 import { getPrefab } from '../io/prefabs';
 import type { Layer, LayerKind, Level, Vec2 } from '../model/types';
@@ -53,7 +56,8 @@ export interface Tool {
 const ACCENT = 0xe0a458;
 const st = () => useEditor.getState();
 const level = () => currentLevel(st());
-const grid = () => gridFor(st().doc.grid.type);
+const grid = () => gridFor(st().doc.grid);
+const hexMode = () => (st().doc.grid.type === 'hex' ? hexOrientation(st().doc.grid) : null);
 
 function status(msg: string) {
   st().set({ status: msg });
@@ -75,6 +79,12 @@ function targetLayer(lv: Level, kinds: LayerKind[]): Layer | null {
 }
 
 const W = (v: number) => v * CELL;
+
+/** Contour des hexagones visés par un pinceau */
+function hexOutlines(g: Graphics, o: 'pointy' | 'flat', cells: HexCell[], pixel: number, color: number) {
+  for (const c of cells) g.poly(hexCorners(o, c.col, c.row).flatMap((q) => [W(q.x), W(q.y)]), true);
+  g.fill({ color, alpha: 0.12 }).stroke({ width: 2 * pixel * CELL, color, alpha: 0.9 });
+}
 
 function crosshair(g: Graphics, p: Vec2, pixel: number) {
   const r = 6 * pixel * CELL;
@@ -401,6 +411,42 @@ function createScatterTool(): Tool {
     const { scatter, doc } = st();
     const set = SCATTER_SETS.find((s) => s.id === scatter.setId) ?? SCATTER_SETS[0];
     const R = scatter.radius;
+    const o = hexMode();
+    if (o && scatter.perHex !== false) {
+      // grille hexagonale : un symbole ou un bosquet au centre de chaque hexagone
+      const cells = hexesInRadius(o, p, Math.max(0, R - 0.5)).filter((c) => {
+        const q = hexCenter(o, c.col, c.row);
+        return q.x >= 0 && q.y >= 0 && q.x <= doc.width && q.y <= doc.height;
+      });
+      const key = (c: HexCell) => `${c.col},${c.row}`;
+      const keys = new Set(cells.map(key));
+      const inCells = (q: Vec2) => keys.has(key(hexAt(o, q)));
+      if (scatter.erase) {
+        st().edit((lv) => {
+          lv.objects = lv.objects.filter((ob) => !(SCATTER_ASSETS.has(ob.assetId) && inCells(ob.position)));
+        });
+        return;
+      }
+      const layer = targetLayer(level(), ['objects', 'floor']);
+      if (!layer) return;
+      const filled = new Set(level().objects.filter((ob) => SCATTER_ASSETS.has(ob.assetId)).map((ob) => key(hexAt(o, ob.position))));
+      const added = cells
+        .filter((c) => !filled.has(key(c)))
+        .flatMap((c) =>
+          hexScatterItems(o, c, set, {
+            density: scatter.density,
+            scale: scatter.scale,
+            rand: scatterRand,
+            footprint: (id) => getAsset(id)?.footprint ?? { w: 1, h: 1 },
+          }),
+        );
+      if (!added.length) return;
+      st().edit((lv) => {
+        for (const it of added) lv.objects.push({ id: uid('ob'), layerId: layer.id, blocksSight: false, rotation: 0, ...it });
+        sortScattered(lv);
+      });
+      return;
+    }
     if (scatter.erase) {
       st().edit((lv) => {
         lv.objects = lv.objects.filter((o) => !(SCATTER_ASSETS.has(o.assetId) && dist(o.position, p) <= R));
@@ -467,7 +513,12 @@ function createScatterTool(): Tool {
     },
     overlay(g) {
       if (!hover) return;
-      const { radius, erase } = st().scatter;
+      const { radius, erase, perHex } = st().scatter;
+      const o = hexMode();
+      if (o && perHex !== false) {
+        hexOutlines(g, o, hexesInRadius(o, hover, Math.max(0, radius - 0.5)), pixel, erase ? 0xff8a7a : 0xffffff);
+        return;
+      }
       g.circle(W(hover.x), W(hover.y), W(radius)).stroke({ width: 2 * pixel * CELL, color: erase ? 0xff8a7a : 0xffffff, alpha: 0.9 });
     },
     reset() {
@@ -599,9 +650,21 @@ function createTerrainTool(): Tool {
   let hover: Vec2 | null = null;
   let last: Vec2 | null = null;
   let pixel = 0.01;
+  /** Hexagones déjà peints pendant ce geste : chacun ne reçoit la couleur qu'une fois */
+  const painted = new Set<string>();
 
   const dab = (p: Vec2) => {
     const { brush, doc } = st();
+    const o = hexMode();
+    if (o && brush.perHex !== false) {
+      const cells = hexesInRadius(o, p, Math.max(0, brush.radius - 0.5)).filter((c) => !painted.has(`${c.col},${c.row}`));
+      if (!cells.length) return;
+      for (const c of cells) painted.add(`${c.col},${c.row}`);
+      st().edit((lv) => {
+        paintTerrainHexes(lv.terrain, doc.width, doc.height, { textureId: brush.textureId, orientation: o, cells, strength: brush.strength, erase: brush.erase });
+      });
+      return;
+    }
     st().edit((lv) => {
       paintTerrain(lv.terrain, doc.width, doc.height, {
         textureId: brush.textureId,
@@ -621,6 +684,7 @@ function createTerrainTool(): Tool {
       const layer = targetLayer(level(), ['terrain']);
       if (!layer) return;
       st().beginGesture();
+      painted.clear();
       last = e.p;
       dab(e.p);
     },
@@ -645,6 +709,11 @@ function createTerrainTool(): Tool {
     overlay(g) {
       if (!hover) return;
       const r = st().brush.radius;
+      const o = hexMode();
+      if (o && st().brush.perHex !== false) {
+        hexOutlines(g, o, hexesInRadius(o, hover, Math.max(0, r - 0.5)), pixel, st().brush.erase ? 0xff8a7a : 0xffffff);
+        return;
+      }
       g.circle(W(hover.x), W(hover.y), W(r)).stroke({ width: 2 * pixel * CELL, color: 0xffffff, alpha: 0.9 });
       g.circle(W(hover.x), W(hover.y), W(r * (1 - st().brush.softness * 0.7))).stroke({ width: 1.5 * pixel * CELL, color: 0xffffff, alpha: 0.4 });
     },
@@ -666,7 +735,7 @@ export function placeObjectAt(assetId: string, p: Vec2, free: boolean): string |
   if (!layer) return null;
   const quarter = Math.round(placing.rotation / 90) % 2 !== 0;
   const fp = quarter ? { w: asset.footprint.h, h: asset.footprint.w } : asset.footprint;
-  const position = free || !st().snap ? { ...p } : snapObjectCenter(p, fp);
+  const position = free || !st().snap ? { ...p } : snapObjectCenter(p, fp, grid());
   const id = uid('ob');
   st().edit((lv) => {
     lv.objects.push({
@@ -711,7 +780,7 @@ function createObjectTool(): Tool {
       if (!hover || !asset) return;
       const quarter = Math.round(placing.rotation / 90) % 2 !== 0;
       const fp = quarter ? { w: asset.footprint.h, h: asset.footprint.w } : asset.footprint;
-      const c = st().snap ? snapObjectCenter(hover, fp) : hover;
+      const c = st().snap ? snapObjectCenter(hover, fp, grid()) : hover;
       g.rect(W(c.x - fp.w / 2), W(c.y - fp.h / 2), W(fp.w), W(fp.h))
         .fill({ color: ACCENT, alpha: 0.15 })
         .stroke({ width: 2 * pixel * CELL, color: ACCENT });
@@ -767,7 +836,7 @@ export function placePrefabAt(p: Vec2, free: boolean): SelectionRef[] | null {
       return null;
     }
   }
-  const origin = prefabOrigin(prefab, p, st().snap && !free);
+  const origin = prefabOrigin(prefab, p, st().snap && !free, grid());
   const { doc } = st();
   let refs: ReturnType<typeof placePrefab> | null = null;
   st().edit((l) => {
@@ -825,7 +894,7 @@ function createPrefabTool(): Tool {
     overlay(g) {
       const prefab = hover && placingPrefab();
       if (!hover || !prefab) return;
-      const o = prefabOrigin(prefab, hover, st().snap && !free);
+      const o = prefabOrigin(prefab, hover, st().snap && !free, grid());
       const lw = 2 * pixel * CELL;
       const P = (q: Vec2) => [W(o.x + q.x), W(o.y + q.y)] as const;
       g.rect(W(o.x), W(o.y), W(prefab.width), W(prefab.height)).fill({ color: ACCENT, alpha: 0.1 }).stroke({ width: lw, color: ACCENT });
@@ -1091,7 +1160,7 @@ function createSelectTool(): Tool {
           if (o) {
             const quarter = Math.round(o.rotation / 90) % 2 !== 0;
             const fp = asset ? (quarter ? { w: asset.footprint.h, h: asset.footprint.w } : asset.footprint) : { w: 1, h: 1 };
-            const target = snapObjectCenter({ x: o.position.x + dx, y: o.position.y + dy }, { w: fp.w * o.scale, h: fp.h * o.scale });
+            const target = snapObjectCenter({ x: o.position.x + dx, y: o.position.y + dy }, { w: fp.w * o.scale, h: fp.h * o.scale }, grid());
             dx = target.x - o.position.x;
             dy = target.y - o.position.y;
           }

@@ -3,6 +3,8 @@ import { TERRAIN_TEXTURES } from '../assets/builtin';
 import { EditorView } from '../render/editorView';
 import { terrainTile } from '../render/terrainTextures';
 import { currentLevel, useEditor } from '../state/store';
+import { gridFor } from '../model/geometry';
+import { gridLabel } from '../model/doc';
 import { Icon } from './icons';
 
 /** Instance unique de la vue d'édition, partagée avec le reste de l'interface */
@@ -25,7 +27,7 @@ const HINTS: Record<string, [string, string]> = {
 
 export function MapView() {
   const host = useRef<HTMLDivElement>(null);
-  const [cell, setCell] = useState<{ x: number; y: number } | null>(null);
+  const [cursor, setCursor] = useState<{ x: number; y: number } | null>(null);
   const [zoom, setZoom] = useState(1);
   const tool = useEditor((s) => s.tool);
   const snap = useEditor((s) => s.snap);
@@ -38,7 +40,7 @@ export function MapView() {
   useEffect(() => {
     const view = new EditorView();
     let alive = true;
-    view.onCursor = (p) => setCell(p ? { x: Math.floor(p.x), y: Math.floor(p.y) } : null);
+    view.onCursor = (p) => setCursor(p ? { x: p.x, y: p.y } : null);
     view.onZoom = (z) => setZoom(z);
     view.mount(host.current!).then(() => {
       if (!alive) return;
@@ -77,7 +79,9 @@ export function MapView() {
 
   const [title, hint] = HINTS[tool] ?? ['', ''];
   const set = useEditor.getState().set;
-  const inside = cell && cell.x >= 0 && cell.y >= 0 && cell.x < doc.width && cell.y < doc.height;
+  const inside = cursor && cursor.x >= 0 && cursor.y >= 0 && cursor.x < doc.width && cursor.y < doc.height;
+  const cell = cursor ? gridFor(doc.grid).cellAt(cursor) : null;
+  const hex = doc.grid.type === 'hex';
 
   return (
     <main className="mapwrap" aria-label="Carte">
@@ -99,10 +103,8 @@ export function MapView() {
         </div>
       </div>
       <div className="statusbar">
-        <span>{inside ? `Case ${cell!.x + 1}, ${cell!.y + 1}` : 'Hors carte'}</span>
-        <span>
-          Grille carrée · 1 case = {String(doc.grid.cellDistance).replace('.', ',')} {doc.grid.unit}
-        </span>
+        <span>{inside && cell ? `${hex ? 'Hexagone' : 'Case'} ${cell.col + 1}, ${cell.row + 1}` : 'Hors carte'}</span>
+        <span data-testid="grid-label">{gridLabel(doc.grid)}</span>
         <label>
           <input type="checkbox" checked={snap} onChange={(e) => set({ snap: e.target.checked })} />
           Magnétisme

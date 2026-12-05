@@ -1,15 +1,13 @@
-import type { GridType, Opening, Vec2, Wall } from './types';
+import { hexAt, hexCenter, hexSnapPoints, type HexOrientation } from './hex';
+import type { GridSettings, GridType, Opening, Vec2, Wall } from './types';
 
 export const dist = (a: Vec2, b: Vec2) => Math.hypot(a.x - b.x, a.y - b.y);
 export const lerp = (a: Vec2, b: Vec2, t: number): Vec2 => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
 
-/**
- * Géométrie de grille. Seule la grille carrée est implémentée ; la grille
- * hexagonale implémentera la même interface.
- */
+/** Géométrie de grille : carrée ou hexagonale, même interface */
 export interface GridGeometry {
   type: GridType;
-  /** Coin de case le plus proche */
+  /** Coin de case (sommet d'hexagone) le plus proche */
   snapCorner(p: Vec2): Vec2;
   /** Centre de case le plus proche */
   snapCenter(p: Vec2): Vec2;
@@ -17,6 +15,8 @@ export interface GridGeometry {
   snapHalf(p: Vec2): Vec2;
   /** Case contenant le point */
   cellAt(p: Vec2): { col: number; row: number };
+  /** Centre d'une case */
+  cellCenter(col: number, row: number): Vec2;
 }
 
 export const squareGrid: GridGeometry = {
@@ -25,19 +25,50 @@ export const squareGrid: GridGeometry = {
   snapCenter: (p) => ({ x: Math.floor(p.x) + 0.5, y: Math.floor(p.y) + 0.5 }),
   snapHalf: (p) => ({ x: Math.round(p.x * 2) / 2, y: Math.round(p.y * 2) / 2 }),
   cellAt: (p) => ({ col: Math.floor(p.x), row: Math.floor(p.y) }),
+  cellCenter: (col, row) => ({ x: col + 0.5, y: row + 0.5 }),
 };
 
-export function gridFor(type: GridType): GridGeometry {
-  if (type === 'square') return squareGrid;
-  // TODO grille hexagonale (V1) : en attendant, on retombe sur la grille carrée.
-  return squareGrid;
+const nearest = (p: Vec2, pts: Vec2[]) => pts.reduce((best, q) => (dist(p, q) < dist(p, best) ? q : best));
+const round4 = (p: Vec2): Vec2 => ({ x: Math.round(p.x * 1e4) / 1e4, y: Math.round(p.y * 1e4) / 1e4 });
+
+export function hexGrid(o: HexOrientation): GridGeometry {
+  return {
+    type: 'hex',
+    snapCorner: (p) => round4(nearest(p, hexSnapPoints(o, hexAt(o, p)).corners)),
+    snapCenter: (p) => {
+      const h = hexAt(o, p);
+      return round4(hexCenter(o, h.col, h.row));
+    },
+    snapHalf: (p) => {
+      const s = hexSnapPoints(o, hexAt(o, p));
+      return round4(nearest(p, [s.center, ...s.corners, ...s.edges]));
+    },
+    cellAt: (p) => hexAt(o, p),
+    cellCenter: (col, row) => round4(hexCenter(o, col, row)),
+  };
+}
+
+const HEX_POINTY = hexGrid('pointy');
+const HEX_FLAT = hexGrid('flat');
+
+export function hexOrientation(g: Pick<GridSettings, 'orientation'>): HexOrientation {
+  return g.orientation === 'pointy' ? 'pointy' : 'flat';
+}
+
+/** Géométrie des réglages de grille d'une carte (accepte aussi le seul type, pour la grille carrée) */
+export function gridFor(g: GridSettings | GridType): GridGeometry {
+  const settings: Pick<GridSettings, 'type' | 'orientation'> = typeof g === 'string' ? { type: g } : g;
+  if (settings.type !== 'hex') return squareGrid;
+  return hexOrientation(settings) === 'pointy' ? HEX_POINTY : HEX_FLAT;
 }
 
 /**
  * Position aimantée du centre d'un objet : une dimension impaire se centre
- * dans une case, une dimension paire sur une ligne de grille.
+ * dans une case, une dimension paire sur une ligne de grille. Sur une grille
+ * hexagonale, l'objet se centre dans l'hexagone.
  */
-export function snapObjectCenter(p: Vec2, footprint: { w: number; h: number }): Vec2 {
+export function snapObjectCenter(p: Vec2, footprint: { w: number; h: number }, grid: GridGeometry = squareGrid): Vec2 {
+  if (grid.type === 'hex') return grid.snapCenter(p);
   const snapAxis = (v: number, size: number) => {
     const n = Math.max(1, Math.round(size));
     return n % 2 === 1 ? Math.floor(v) + 0.5 : Math.round(v);

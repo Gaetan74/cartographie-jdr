@@ -1,4 +1,4 @@
-import { DOC_VERSION, type Layer, type LayerKind, type Level, type MapDecor, type MapDoc } from './types';
+import { DOC_VERSION, type GridSettings, type Layer, type LayerKind, type Level, type MapDecor, type MapDoc } from './types';
 
 let counter = 0;
 export function uid(prefix = ''): string {
@@ -124,3 +124,30 @@ export function normalizeDoc(raw: unknown): MapDoc {
 export const REGION_DECOR: MapDecor = { frame: 'ornate', aging: 0.45, scaleBar: true, legend: true, coastEcho: true };
 /** Aucun habillage */
 export const NO_DECOR: MapDecor = { frame: 'none', aging: 0, scaleBar: false, legend: false, coastEcho: false };
+
+/** Choix de grille proposé dans l'interface */
+export type GridChoice = 'square' | 'hex-pointy' | 'hex-flat';
+
+export const GRID_CHOICES: { id: GridChoice; name: string; short: string }[] = [
+  { id: 'square', name: 'Carrée', short: 'Carrée' },
+  { id: 'hex-flat', name: 'Hexagones à plat', short: 'Hex à plat' },
+  { id: 'hex-pointy', name: 'Hexagones pointe en haut', short: 'Hex pointe' },
+];
+
+export function gridChoiceOf(g: GridSettings): GridChoice {
+  if (g.type !== 'hex') return 'square';
+  return g.orientation === 'pointy' ? 'hex-pointy' : 'hex-flat';
+}
+
+/** Réglages de grille pour un choix, en gardant la distance et l'unité */
+export function withGridChoice(g: GridSettings, choice: GridChoice): GridSettings {
+  if (choice === 'square') return { type: 'square', cellDistance: g.cellDistance, unit: g.unit };
+  return { type: 'hex', orientation: choice === 'hex-pointy' ? 'pointy' : 'flat', cellDistance: g.cellDistance, unit: g.unit };
+}
+
+/** « Grille carrée · 1 case = 1,5 m » / « Hexagones à plat · 1 hexagone = 5 km » */
+export function gridLabel(g: GridSettings): string {
+  const d = `${String(g.cellDistance).replace('.', ',')} ${g.unit}`;
+  if (g.type !== 'hex') return `Grille carrée · 1 case = ${d}`;
+  return `${g.orientation === 'pointy' ? 'Hexagones pointe en haut' : 'Hexagones à plat'} · 1 hexagone = ${d}`;
+}

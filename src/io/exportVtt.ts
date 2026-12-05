@@ -43,7 +43,14 @@ export async function exportDd2vtt(renderer: Renderer, doc: MapDoc, level: Level
 
 export const FOUNDRY_FOLDER = 'cartographie-jdr';
 
-export function foundryReadme(sceneFile: string, imagePath: string) {
+export function foundryReadme(sceneFile: string, imagePath: string, hex?: 'pointy' | 'flat') {
+  const hexNote = hex
+    ? `
+Grille hexagonale : la scène est réglée en hexagones ${hex === 'pointy' ? 'pointe en haut, lignes impaires décalées (« Hexagonal Rows - Odd »)' : 'à plat, colonnes impaires décalées (« Hexagonal Columns - Odd »)'}.
+Si un hexagone dessiné ne tombe pas pile sous la grille de Foundry, vérifie
+dans la configuration de la scène que le décalage de la grille est à 0.
+`
+    : '';
   return `Importer la scène dans Foundry VTT (v12)
 =========================================
 
@@ -61,7 +68,7 @@ export function foundryReadme(sceneFile: string, imagePath: string) {
 
 Astuce : si l'image n'apparaît pas, vérifie son chemin dans la configuration
 de la scène (onglet Fond).
-`;
+${hexNote}`;
 }
 
 /** Scène Foundry : archive ZIP avec l'image, le JSON de scène et un mode d'emploi */
@@ -75,7 +82,7 @@ export async function exportFoundry(renderer: Renderer, doc: MapDoc, level: Leve
   const zip = new JSZip();
   zip.file(imagePath, image);
   zip.file(sceneFile, JSON.stringify(scene, null, 2));
-  zip.file('LISEZMOI.txt', foundryReadme(sceneFile, imagePath));
+  zip.file('LISEZMOI.txt', foundryReadme(sceneFile, imagePath, doc.grid.type === 'hex' ? (doc.grid.orientation === 'pointy' ? 'pointy' : 'flat') : undefined));
   return {
     blob: await zip.generateAsync({ type: 'blob' }),
     filename: `${base}-foundry.zip`,
