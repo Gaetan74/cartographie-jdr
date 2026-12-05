@@ -8,6 +8,7 @@ import { currentLevel, useEditor } from '../state/store';
 import { deleteSelection, mirrorSelection, rotateSelection } from '../tools/tools';
 import { Icon } from './icons';
 import { canSavePrefab } from '../io/prefabs';
+import { LinkPanel } from './LinkPanel';
 
 function countFor(level: Level, layerId: string, kind: string): number {
   switch (kind) {
@@ -263,6 +264,7 @@ function Properties() {
         if (x) fn(x);
       }, `prop:${sel.id}`);
     return (
+      <>
       <div className="panel-section">
         <div className="panel-title">Texte</div>
         <input
@@ -293,6 +295,8 @@ function Properties() {
         </Field>
         {remove}
       </div>
+      <LinkPanel key={sel.id} kind="label" id={sel.id} />
+      </>
     );
   }
 
@@ -307,6 +311,7 @@ function Properties() {
       }, `prop:${sel.id}`);
     const objectLayers = level.layers.filter((l) => l.kind === 'objects' || l.kind === 'floor');
     return (
+      <>
       <div className="panel-section">
         <div className="panel-title">{asset?.name ?? 'Objet'}</div>
         <Field label="Rotation">
@@ -359,6 +364,8 @@ function Properties() {
         </div>
         {remove}
       </div>
+      <LinkPanel key={sel.id} kind="object" id={sel.id} />
+      </>
     );
   }
 

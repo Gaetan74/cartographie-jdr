@@ -84,6 +84,8 @@ export interface EditorState {
   savePrefabOpen: boolean;
   /** Fenêtre « Créer un objet avec l'IA » ouverte */
   aiAssetOpen: boolean;
+  /** Noms des cartes enregistrées (liens de zoom, fil d'Ariane) ; rafraîchi au changement de carte */
+  mapNames: Record<string, string>;
   status: string;
   lastSavedAt: number | null;
 
@@ -152,6 +154,7 @@ export const useEditor = create<EditorState>()((set, get) => ({
   prefabMirror: false,
   savePrefabOpen: false,
   aiAssetOpen: false,
+  mapNames: {},
   status: '',
   lastSavedAt: null,
 

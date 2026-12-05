@@ -109,6 +109,17 @@ export interface MapPath {
 
 export type LabelStyle = 'realm' | 'place' | 'water';
 
+/**
+ * Lien de zoom : un lieu (symbole ou nom) ouvre une autre carte de
+ * l'atlas, par exemple le plan d'une ville posée sur la carte du royaume.
+ */
+export interface MapLink {
+  /** Id de la carte ouverte au double-clic */
+  mapId: string;
+  /** Lien réservé au MJ : invisible et inactif en vue joueur */
+  gmOnly?: boolean;
+}
+
 /** Texte posé sur la carte : nom de royaume, de ville, de mer… */
 export interface MapLabel {
   id: string;
@@ -122,6 +133,8 @@ export interface MapLabel {
   rotation: number;
   /** Courbure de -1 (creux) à 1 (bosse) ; 0 = droit */
   curve: number;
+  /** Carte de détail ouverte au double-clic */
+  link?: MapLink;
 }
 
 export type OpeningKind = 'door' | 'secret' | 'window';
@@ -151,6 +164,8 @@ export interface PlacedObject {
   scale: number;
   mirror: boolean;
   blocksSight: boolean;
+  /** Carte de détail ouverte au double-clic */
+  link?: MapLink;
 }
 
 export interface Light {
@@ -213,6 +228,11 @@ export interface MapDoc {
   /** Absent = aucun habillage (cartes de combat) */
   decor?: MapDecor;
   levels: Level[];
+  /**
+   * Carte « au-dessus » dans l'atlas (la région qui contient cette ville).
+   * Sert au fil d'Ariane pour remonter.
+   */
+  parentId?: string;
   createdAt: number;
   updatedAt: number;
 }

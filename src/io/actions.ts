@@ -1,14 +1,23 @@
 import { generateMap, type GenOptions } from '../gen';
+import { collectAtlas, remapAtlas, seedFromName, type LinkedKind, type LinkedMapKind } from '../model/atlas';
 import { REGION_DECOR, createDoc, uid, withGridChoice, type GridChoice } from '../model/doc';
-import type { AssetDef } from '../model/types';
+import type { AssetDef, MapDoc } from '../model/types';
 import { useEditor } from '../state/store';
 import { downloadBlob, packCarte, safeFileName, unpackCarte, usedAssetIds, type PackedAsset } from './carteFile';
-import { getUserAssetBlob, loadUserAssets, putUserAsset, saveMap } from './db';
+import { db, getAllMaps, getMap, getUserAssetBlob, loadUserAssets, putUserAsset, saveMap } from './db';
 
 const st = () => useEditor.getState();
 
-export async function newMap(opts: { name: string; width: number; height: number; base: string; region?: boolean; grid?: GridChoice }) {
-  await flushSave();
+interface BlankOptions {
+  name: string;
+  width: number;
+  height: number;
+  base: string;
+  region?: boolean;
+  grid?: GridChoice;
+}
+
+function blankDoc(opts: BlankOptions): MapDoc {
   const doc = createDoc({ name: opts.name, width: opts.width, height: opts.height });
   doc.levels[0].terrain.baseTextureId = opts.base;
   if (opts.region) {
@@ -18,6 +27,18 @@ export async function newMap(opts: { name: string; width: number; height: number
     doc.decor = { ...REGION_DECOR };
   }
   if (opts.grid) doc.grid = withGridChoice(doc.grid, opts.grid);
+  return doc;
+}
+
+/** Réglages de l'éditeur adaptés à la carte qu'on vient d'ouvrir */
+function viewFor(doc: MapDoc) {
+  const region = doc.grid.unit === 'km' || doc.grid.unit === 'mi';
+  return { showGrid: !region || doc.grid.type === 'hex' };
+}
+
+export async function newMap(opts: BlankOptions) {
+  await flushSave();
+  const doc = blankDoc(opts);
   const hex = doc.grid.type === 'hex';
   st().loadDoc(doc);
   // une région n'affiche pas la grille carrée ; une grille hexagonale, si
@@ -44,29 +65,113 @@ export async function flushSave() {
   st().set({ lastSavedAt: Date.now() });
 }
 
+// ─── Atlas : cartes reliées en zoom ───
+
+/** Ouvre une carte de l'atlas (lien de zoom ou fil d'Ariane) */
+export async function openMapById(id: string, opts: { from?: string } = {}): Promise<boolean> {
+  const cur = st().doc;
+  if (id === cur.id) return true;
+  await flushSave();
+  const doc = await getMap(id);
+  if (!doc) {
+    st().set({ status: 'Cette carte n\'existe plus dans ce navigateur. Choisis-en une autre ou retire le lien.' });
+    return false;
+  }
+  // première visite par un lien : la carte se range sous celle d'où l'on vient
+  const next = opts.from && !doc.parentId && opts.from !== doc.id ? { ...doc, parentId: opts.from } : doc;
+  st().loadDoc(next);
+  st().set({ ...viewFor(next), tool: st().tool === 'pan' ? 'pan' : 'select' });
+  await saveMap(next);
+  st().set({ lastSavedAt: Date.now() });
+  return true;
+}
+
+/** Suit un lien de zoom depuis la carte ouverte */
+export function followLink(mapId: string) {
+  return openMapById(mapId, { from: st().doc.id });
+}
+
+export interface LinkedMapOptions {
+  kind: LinkedMapKind;
+  name: string;
+  size?: GenOptions['size'];
+  seed?: string;
+}
+
+/**
+ * Crée la carte d'un lieu (vierge ou générée), relie le lieu à cette carte
+ * puis l'ouvre. Le fil d'Ariane permet ensuite de remonter.
+ */
+export async function createLinkedMap(target: { kind: LinkedKind; id: string }, opts: LinkedMapOptions): Promise<MapDoc> {
+  const parent = st().doc;
+  let child: MapDoc;
+  if (opts.kind === 'blank') {
+    child = blankDoc({ name: opts.name, width: 30, height: 20, base: 'grass' });
+  } else {
+    child = generateMap({ kind: opts.kind, seed: opts.seed || seedFromName(opts.name), size: opts.size ?? 'medium', density: 1, grid: parent.grid.type === 'hex' && opts.kind === 'region' ? (parent.grid.orientation === 'pointy' ? 'hex-pointy' : 'hex-flat') : undefined });
+    child = { ...child, name: opts.name };
+  }
+  child = { ...child, parentId: parent.id };
+  setLink(target, { mapId: child.id });
+  await flushSave();
+  await saveMap(child);
+  await openMapById(child.id);
+  st().set({ status: `Carte « ${child.name} » créée et reliée. Le fil d'Ariane en haut permet de remonter.` });
+  return child;
+}
+
+/** Pose, change ou retire (null) le lien d'un lieu de la carte ouverte */
+export function setLink(target: { kind: LinkedKind; id: string }, link: { mapId: string; gmOnly?: boolean } | null) {
+  st().editDoc((d) => {
+    for (const lv of d.levels) {
+      const el = target.kind === 'object' ? lv.objects.find((o) => o.id === target.id) : lv.labels.find((l) => l.id === target.id);
+      if (!el) continue;
+      if (link) el.link = link.gmOnly ? { mapId: link.mapId, gmOnly: true } : { mapId: link.mapId };
+      else delete el.link;
+    }
+  });
+}
+
+/** L'atlas de la carte ouverte : la carte du haut et toutes celles qui en descendent */
+export async function currentAtlas(): Promise<MapDoc[]> {
+  return collectAtlas(st().doc, getMap, await getAllMaps());
+}
+
 export async function saveCarteFile() {
   const { doc } = st();
-  const ids = usedAssetIds(doc);
+  await flushSave();
+  const atlas = await currentAtlas();
+  const ids = usedAssetIds(atlas);
   const packed: PackedAsset[] = [];
   for (const id of ids) {
     const stored = await getUserAssetBlob(id);
     if (stored) packed.push({ id, name: stored.name, tags: stored.tags, footprint: stored.footprint, blob: stored.blob });
   }
-  const blob = await packCarte(doc, packed);
+  const blob = await packCarte(doc, packed, atlas);
   downloadBlob(blob, `${safeFileName(doc.name)}.carte`);
-  st().set({ status: `Fichier « ${safeFileName(doc.name)}.carte » enregistré.` });
+  const others = atlas.length - 1;
+  st().set({ status: `Fichier « ${safeFileName(doc.name)}.carte » enregistré${others > 0 ? ` avec ${others} carte${others > 1 ? 's' : ''} reliée${others > 1 ? 's' : ''}` : ''}.` });
 }
 
 export async function openCarteFile(file: File) {
-  const { doc, assets } = await unpackCarte(await file.arrayBuffer());
-  for (const a of assets) {
+  const unpacked = await unpackCarte(await file.arrayBuffer());
+  for (const a of unpacked.assets) {
     if (!(await getUserAssetBlob(a.id))) await putUserAsset({ ...a, createdAt: Date.now() });
   }
   st().set({ userAssets: await loadUserAssets() });
   await flushSave();
+  let maps = [unpacked.doc, ...unpacked.atlas.filter((m) => m.id !== unpacked.doc.id)];
+  // une carte du même id existe déjà : on importe une copie plutôt que de l'écraser
+  const clash = (await db.maps.bulkGet(maps.map((m) => m.id))).some(Boolean);
+  if (clash) maps = remapAtlas(maps);
+  // la carte ouverte en dernier sera celle du fichier
+  for (const m of maps.slice(1)) await saveMap(m);
+  const doc = maps[0];
   st().loadDoc(doc);
+  st().set(viewFor(doc));
   await saveMap(doc);
-  st().set({ status: `Carte « ${doc.name} » ouverte.` });
+  const others = maps.length - 1;
+  st().set({ status: `Carte « ${doc.name} » ouverte${others > 0 ? ` avec ${others} carte${others > 1 ? 's' : ''} reliée${others > 1 ? 's' : ''}` : ''}${clash ? ' (copie : elle existait déjà dans ce navigateur)' : ''}.` });
 }
 
 function imageSize(blob: Blob): Promise<{ w: number; h: number }> {

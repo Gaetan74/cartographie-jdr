@@ -114,7 +114,9 @@ export function normalizeDoc(raw: unknown): MapDoc {
     width: d.width,
     height: d.height,
     grid: d.grid ?? { type: 'square', cellDistance: 1.5, unit: 'm' },
+    ...(d.decor ? { decor: d.decor } : {}),
     levels,
+    ...(typeof d.parentId === 'string' ? { parentId: d.parentId } : {}),
     createdAt: d.createdAt ?? Date.now(),
     updatedAt: d.updatedAt ?? Date.now(),
   };

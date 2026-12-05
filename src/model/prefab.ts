@@ -213,7 +213,10 @@ export function capturePrefab(level: Level, sel: CaptureSelection, opts: Capture
 
   const strip = <T extends { layerId: string }>(o: T): InPrefab<T> => {
     const { layerId, ...rest } = o;
-    return { ...(JSON.parse(JSON.stringify(rest)) as Omit<T, 'layerId'>), layer: kindOf(layerId) };
+    const copy = JSON.parse(JSON.stringify(rest)) as Omit<T, 'layerId'> & { link?: unknown };
+    // un lien de zoom pointe vers une carte précise : il ne voyage pas avec le prefab
+    delete copy.link;
+    return { ...copy, layer: kindOf(layerId) };
   };
 
   return {
