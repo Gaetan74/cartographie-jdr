@@ -298,8 +298,17 @@ export class LevelBuilder {
     return o;
   }
 
-  note(position: Vec2, text: string) {
-    this.level.notes.push({ id: uid('n'), layerId: this.layer('notes'), position: { x: round2(position.x), y: round2(position.y) }, text, playerVisible: false });
+  /** Note MJ : titre court, texte (Markdown léger), numéro de repère */
+  note(position: Vec2, title: string, opts: { text?: string; number?: number } = {}) {
+    this.level.notes.push({
+      id: uid('n'),
+      layerId: this.layer('notes'),
+      position: { x: round2(position.x), y: round2(position.y) },
+      title,
+      text: opts.text ?? '',
+      ...(opts.number !== undefined ? { number: opts.number } : {}),
+      playerVisible: false,
+    });
   }
 
   label(position: Vec2, text: string, style: 'realm' | 'place' | 'water', size: number, rotation = 0, curve = 0) {

@@ -339,7 +339,10 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
   const doc = useEditor((s) => s.doc);
   const level = useEditor(currentLevel);
   const [preset, setPreset] = useState<ExportPreset>('eryndral');
-  const [opts, setOpts] = useState<ImageExportOptions>({ ppc: 100, format: 'png', quality: 0.92, grid: false, mode: 'player', ambiance: useEditor.getState().ambiance });
+  const [opts, setOpts] = useState<ImageExportOptions>({ ppc: 100, format: 'png', quality: 0.92, grid: false, mode: 'player', ambiance: useEditor.getState().ambiance, notes: false });
+  const [foundryNotes, setFoundryNotes] = useState(true);
+  const noteCount = level.notes.length;
+  const playerNoteCount = level.notes.filter((n) => n.playerVisible).length;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const set = (o: Partial<ImageExportOptions>) => setOpts((p) => ({ ...p, ...o }));
@@ -365,11 +368,12 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
     try {
       const renderer = view.app.renderer;
       if (vtt) {
-        const out = preset === 'dd2vtt' ? await exportDd2vtt(renderer, doc, level, opts) : await exportFoundry(renderer, doc, level, opts);
+        const out = preset === 'dd2vtt' ? await exportDd2vtt(renderer, doc, level, opts) : await exportFoundry(renderer, doc, level, { ...opts, withNotes: foundryNotes });
         downloadBlob(out.blob, out.filename);
         const s = vttSummary(out.data);
+        const n = 'notes' in out && out.notes ? `, ${out.notes} note(s) MJ` : '';
         useEditor.getState().set({
-          status: `Export ${preset === 'dd2vtt' ? 'Universal VTT' : 'Foundry'} : ${s.wallSegments + s.objectSegments} murs, ${s.doors + s.secretDoors} porte(s), ${s.windows} fenêtre(s), ${s.lights} lumière(s).`,
+          status: `Export ${preset === 'dd2vtt' ? 'Universal VTT' : 'Foundry'} : ${s.wallSegments + s.objectSegments} murs, ${s.doors + s.secretDoors} porte(s), ${s.windows} fenêtre(s), ${s.lights} lumière(s)${n}.`,
         });
       } else {
         const blob = await exportLevelImage(renderer, doc, level, opts);
@@ -437,7 +441,19 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
             <span>Grille dessinée sur l'image</span>
             <input type="checkbox" checked={opts.grid} onChange={(e) => set({ grid: e.target.checked })} />
           </label>
+          {(opts.mode === 'gm' ? noteCount : playerNoteCount) > 0 && (
+            <label className="field">
+              <span>{opts.mode === 'gm' ? `Repères numérotés des notes MJ (${noteCount})` : `Repères des notes visibles des joueurs (${playerNoteCount})`}</span>
+              <input type="checkbox" aria-label="Repères des notes sur l'image" checked={!!opts.notes} onChange={(e) => set({ notes: e.target.checked })} />
+            </label>
+          )}
         </>
+      )}
+      {preset === 'foundry' && noteCount > 0 && (
+        <label className="field">
+          <span>Notes MJ ({noteCount}) : journal et épingles (macro fournie)</span>
+          <input type="checkbox" aria-label="Notes MJ dans la scène Foundry" checked={foundryNotes} onChange={(e) => setFoundryNotes(e.target.checked)} />
+        </label>
       )}
       <label className="field">
         <span>Ambiance (lavis, vignettage, grain du papier)</span>
@@ -465,6 +481,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
             {hexName ? ` d'un côté à l'autre (${hexName})` : ''}
             {preset === 'eryndral' ? " : règle la grille d'Eryndral sur cette valeur." : '.'}
             {opts.mode === 'player' && ' Les notes MJ et les portes secrètes restent cachées.'}
+            {opts.mode === 'gm' && noteCount > 0 && !opts.notes && ' Les notes MJ ne sont pas sur l’image (coche « Repères numérotés » pour un plan du MJ).'}
           </div>
         )}
       </div>

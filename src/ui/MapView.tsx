@@ -25,7 +25,7 @@ const HINTS: Record<string, [string, string]> = {
   terrain: ['Pinceau de terrain', 'Peins en glissant · les textures se fondent entre elles'],
   object: ['Objets', 'Clique pour poser l\'objet choisi · R tourner · F miroir · Maj = sans aimant'],
   light: ['Lumières', 'Clique pour poser une source de lumière'],
-  note: ['Notes MJ', 'Clique pour poser une note, cachée aux joueurs'],
+  note: ['Notes MJ', 'Clique pour poser un repère numéroté · sur un objet ou un nom de lieu, la note le suit · cachée aux joueurs'],
   pan: ['Main', 'Glisse pour déplacer la vue · molette pour zoomer'],
 };
 

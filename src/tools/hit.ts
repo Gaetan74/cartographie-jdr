@@ -36,7 +36,7 @@ export function hitTest(
   const ok = (layerId: string) => usable(level.layers, layerId, mode);
   for (let i = level.notes.length - 1; i >= 0; i--) {
     const n = level.notes[i];
-    if (ok(n.layerId) && dist(n.position, p) <= Math.max(0.25, tolerance)) return { kind: 'note', id: n.id };
+    if (ok(n.layerId) && dist(n.position, p) <= Math.max(0.32, tolerance)) return { kind: 'note', id: n.id };
   }
   for (let i = level.labels.length - 1; i >= 0; i--) {
     const l = level.labels[i];

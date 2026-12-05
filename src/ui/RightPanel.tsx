@@ -9,6 +9,7 @@ import { deleteSelection, mirrorSelection, rotateSelection } from '../tools/tool
 import { Icon } from './icons';
 import { canSavePrefab } from '../io/prefabs';
 import { LinkPanel } from './LinkPanel';
+import { NoteEditor, PlaceNotes } from './NotesPanel';
 
 function countFor(level: Level, layerId: string, kind: string): number {
   switch (kind) {
@@ -296,6 +297,7 @@ function Properties() {
         {remove}
       </div>
       <LinkPanel key={sel.id} kind="label" id={sel.id} />
+      <PlaceNotes kind="label" id={sel.id} />
       </>
     );
   }
@@ -365,6 +367,7 @@ function Properties() {
         {remove}
       </div>
       <LinkPanel key={sel.id} kind="object" id={sel.id} />
+      <PlaceNotes kind="object" id={sel.id} />
       </>
     );
   }
@@ -397,23 +400,7 @@ function Properties() {
     );
   }
 
-  const n = level.notes.find((x) => x.id === sel.id);
-  if (!n) return null;
-  const up = (fn: (x: Draft<Level>['notes'][number]) => void) =>
-    edit((lv) => {
-      const x = lv.notes.find((y) => y.id === sel.id);
-      if (x) fn(x);
-    }, `prop:${sel.id}`);
-  return (
-    <div className="panel-section">
-      <div className="panel-title">Note MJ</div>
-      <textarea className="input" aria-label="Texte de la note" value={n.text} onChange={(e) => up((x) => void (x.text = e.target.value))} />
-      <Field label="Visible des joueurs">
-        <input type="checkbox" checked={n.playerVisible} onChange={(e) => up((x) => void (x.playerVisible = e.target.checked))} />
-      </Field>
-      {remove}
-    </div>
-  );
+  return <NoteEditor key={sel.id} id={sel.id} />;
 }
 
 const UNITS: [GridSettings['unit'], string][] = [

@@ -18,6 +18,11 @@ export interface ImageExportOptions {
   mode: 'gm' | 'player';
   /** Lavis, vignettage et grain de papier */
   ambiance: boolean;
+  /**
+   * Repères numérotés des notes MJ sur l'image (vue MJ : toutes les notes ;
+   * vue joueur : celles marquées « visibles des joueurs »). Défaut : non.
+   */
+  notes?: boolean;
 }
 
 /** Taille maximale d'image acceptée par les navigateurs (côté et surface) */
@@ -80,6 +85,7 @@ export async function exportLevelImage(
     showGrid: opts.grid,
     gridWidth: Math.max(1, (CELL / opts.ppc) * 1.2),
     editorMarkers: false,
+    notes: opts.notes ? 'markers' : 'none',
     // l'ambiance est appliquée plus bas, sur l'image assemblée : ses modes de
     // fusion (produit, écran) n'ont de sens qu'au-dessus du terrain, absent
     // du rendu Pixi d'export

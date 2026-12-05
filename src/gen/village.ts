@@ -6,6 +6,7 @@ import { LevelBuilder, chaikin, dist, distanceToPolyline, paintWhere, soft } fro
 import { Furnisher, type Rect, type Side } from './furnish';
 import { placeName, villageName } from './names';
 import { type Rng, chance, makeNoise, makeRng, pick, randInt, randRange, shuffle, weighted } from './random';
+import { buildingNoteText } from './noteTexts';
 
 export interface VillageOptions {
   seed: string;
@@ -171,7 +172,7 @@ export function generateVillage(opts: VillageOptions): MapDoc {
   b.object('caisse', stall, { rotation: 10 });
   b.object('tonneau', { x: stall.x + 0.2, y: stall.y + 1 });
   b.object('panier-legumes', { x: stall.x + 1, y: stall.y + 0.4 });
-  b.note(sq, `Place ${pick(rng, ['du Marché', 'du Puits', 'aux Herbes', 'du Vieux Chêne'])}`);
+  b.note(sq, `Place ${pick(rng, ['du Marché', 'du Puits', 'aux Herbes', 'du Vieux Chêne'])}`, { text: '- **Ambiance** : jour de marché, crieurs et étals.\n- **Accroche** : une affiche de prime sur le puits.' });
 
   // ── Maisons ──
   const houses: House[] = [];
@@ -239,6 +240,7 @@ export function generateVillage(opts: VillageOptions): MapDoc {
       if (tryHouse(s, kind, backRow) && kinds.length && kinds[0] === kind) kinds.shift();
     }
   }
+  const noteRng = makeRng(`village-notes:${opts.seed}`);
   let count = 0;
   for (const h of houses) {
     count++;
@@ -255,7 +257,7 @@ export function generateVillage(opts: VillageOptions): MapDoc {
                 ? 'Grange'
                 : `Maison ${placeName(rng).replace(/^./, (c) => c.toUpperCase())}`;
     buildHouse(b, rng, h, level, W, H, roads, density);
-    b.note({ x: h.x + 0.7, y: h.y + 0.7 }, `${count}. ${h.name}`);
+    b.note({ x: h.x + 0.7, y: h.y + 0.7 }, h.name, { number: count, text: buildingNoteText(noteRng, h.kind) });
   }
 
   // ── Végétation ──

@@ -93,6 +93,14 @@ export class EditorView {
     this.dirty = true;
   }
 
+  /** Centre la vue sur une case, en zoomant au besoin pour bien la voir */
+  centerOn(p: Vec2, minZoom = 0.6) {
+    this.zoom = Math.max(this.zoom, Math.min(4, minZoom));
+    this.pan = { x: this.app.screen.width / 2 - p.x * CELL * this.zoom, y: this.app.screen.height / 2 - p.y * CELL * this.zoom };
+    this.onZoom?.(this.zoom);
+    this.dirty = true;
+  }
+
   zoomBy(factor: number, at?: { x: number; y: number }) {
     const c = at ?? { x: this.app.screen.width / 2, y: this.app.screen.height / 2 };
     const next = Math.max(0.05, Math.min(4, this.zoom * factor));
