@@ -1,0 +1,126 @@
+import { DOC_VERSION, type Layer, type LayerKind, type Level, type MapDecor, type MapDoc } from './types';
+
+let counter = 0;
+export function uid(prefix = ''): string {
+  counter = (counter + 1) % 1_000_000;
+  const rand = Math.random().toString(36).slice(2, 8);
+  return `${prefix}${Date.now().toString(36)}${counter.toString(36)}${rand}`;
+}
+
+/** Ordre d'affichage par défaut, de bas en haut */
+export const DEFAULT_LAYERS: { kind: LayerKind; name: string; playerVisible: boolean }[] = [
+  { kind: 'terrain', name: 'Terrain', playerVisible: true },
+  { kind: 'floor', name: 'Sol', playerVisible: true },
+  { kind: 'objects', name: 'Objets', playerVisible: true },
+  { kind: 'lights', name: 'Lumières', playerVisible: true },
+  { kind: 'walls', name: 'Murs et portes', playerVisible: true },
+  { kind: 'labels', name: 'Textes', playerVisible: true },
+  { kind: 'notes', name: 'Notes MJ', playerVisible: false },
+];
+
+export function createLevel(name = 'Rez-de-chaussée'): Level {
+  const layers: Layer[] = DEFAULT_LAYERS.map((l) => ({
+    id: uid('L'),
+    kind: l.kind,
+    name: l.name,
+    visible: true,
+    locked: false,
+    playerVisible: l.playerVisible,
+  }));
+  return {
+    id: uid('lvl'),
+    name,
+    layers,
+    terrain: { baseTextureId: 'grass', layers: [] },
+    walls: [],
+    cliffs: [],
+    paths: [],
+    labels: [],
+    openings: [],
+    objects: [],
+    lights: [],
+    notes: [],
+    ambientLight: 1,
+  };
+}
+
+export function createDoc(opts: { name?: string; width?: number; height?: number } = {}): MapDoc {
+  const now = Date.now();
+  return {
+    version: DOC_VERSION,
+    id: uid('map'),
+    name: opts.name ?? 'Nouvelle carte',
+    width: opts.width ?? 30,
+    height: opts.height ?? 20,
+    grid: { type: 'square', cellDistance: 1.5, unit: 'm' },
+    levels: [createLevel()],
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
+/** Premier calque d'un type donné (les éléments y sont créés par défaut) */
+export function layerOfKind(level: Level, kind: LayerKind): Layer {
+  const layer = level.layers.find((l) => l.kind === kind);
+  if (!layer) throw new Error(`Calque ${kind} introuvable`);
+  return layer;
+}
+
+export function findLayer(level: Level, id: string): Layer | undefined {
+  return level.layers.find((l) => l.id === id);
+}
+
+/**
+ * Vérifie et complète un document chargé (fichier .carte ou sauvegarde).
+ * Lève une erreur lisible si le contenu n'est pas une carte.
+ */
+export function normalizeDoc(raw: unknown): MapDoc {
+  if (!raw || typeof raw !== 'object') throw new Error("Ce fichier ne contient pas de carte.");
+  const d = raw as Partial<MapDoc>;
+  if (typeof d.width !== 'number' || typeof d.height !== 'number' || !Array.isArray(d.levels)) {
+    throw new Error("Ce fichier ne contient pas de carte valide.");
+  }
+  if ((d.version ?? 0) > DOC_VERSION) {
+    throw new Error("Cette carte vient d'une version plus récente de l'éditeur.");
+  }
+  const levels = d.levels.map((lv) => {
+    const base = createLevel(lv.name);
+    let layers = lv.layers?.length ? lv.layers : base.layers;
+    // cartes plus anciennes : le calque des textes n'existait pas
+    if (!layers.some((l) => l.kind === 'labels')) {
+      const labels = base.layers.find((l) => l.kind === 'labels')!;
+      const notesAt = layers.findIndex((l) => l.kind === 'notes');
+      layers = notesAt < 0 ? [...layers, labels] : [...layers.slice(0, notesAt), labels, ...layers.slice(notesAt)];
+    }
+    return {
+      ...base,
+      ...lv,
+      layers,
+      terrain: lv.terrain ?? base.terrain,
+      walls: lv.walls ?? [],
+      cliffs: lv.cliffs ?? [],
+      paths: lv.paths ?? [],
+      labels: lv.labels ?? [],
+      openings: lv.openings ?? [],
+      objects: lv.objects ?? [],
+      lights: lv.lights ?? [],
+      notes: lv.notes ?? [],
+    };
+  });
+  return {
+    version: DOC_VERSION,
+    id: d.id ?? uid('map'),
+    name: d.name ?? 'Carte',
+    width: d.width,
+    height: d.height,
+    grid: d.grid ?? { type: 'square', cellDistance: 1.5, unit: 'm' },
+    levels,
+    createdAt: d.createdAt ?? Date.now(),
+    updatedAt: d.updatedAt ?? Date.now(),
+  };
+}
+
+/** Habillage par défaut d'une nouvelle carte de région */
+export const REGION_DECOR: MapDecor = { frame: 'ornate', aging: 0.45, scaleBar: true, legend: true, coastEcho: true };
+/** Aucun habillage */
+export const NO_DECOR: MapDecor = { frame: 'none', aging: 0, scaleBar: false, legend: false, coastEcho: false };

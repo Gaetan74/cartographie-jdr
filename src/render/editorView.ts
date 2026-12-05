@@ -1,0 +1,282 @@
+import { Application, Container, Graphics } from 'pixi.js';
+import type { Vec2 } from '../model/types';
+import { getAsset } from '../state/assets';
+import { currentLevel, useEditor } from '../state/store';
+import { createTools, placeObjectAt, type PointerInfo, type Tool } from '../tools/tools';
+import { CELL, MapScene } from './scene';
+
+/** Résolution du terrain dans l'éditeur (pixels par case) */
+const EDITOR_TERRAIN_PPC = 64;
+
+/**
+ * Vue d'édition : application Pixi, caméra (déplacement / zoom), et
+ * transmission des événements souris à l'outil actif.
+ */
+export class EditorView {
+  readonly app = new Application();
+  private world = new Container();
+  private backdrop = new Graphics();
+  private scene = new MapScene(true);
+  private overlay = new Graphics();
+  private tools = createTools();
+  private zoom = 0.5;
+  private pan = { x: 40, y: 40 };
+  private dirty = true;
+  private pressed = false;
+  private panning: { x: number; y: number; px: number; py: number } | null = null;
+  private spaceDown = false;
+  private unsub: (() => void) | null = null;
+  private lastLevelIndex = -1;
+  private lastDocId = '';
+  private cleanup: (() => void)[] = [];
+  private ready = false;
+  private disposed = false;
+  onCursor: ((cell: Vec2 | null) => void) | null = null;
+  onZoom: ((zoom: number) => void) | null = null;
+
+  async mount(host: HTMLElement) {
+    await this.app.init({
+      resizeTo: host,
+      background: 0x101216,
+      antialias: true,
+      autoDensity: true,
+      resolution: Math.min(2, window.devicePixelRatio || 1),
+      preference: 'webgl',
+    });
+    if (this.disposed) {
+      // démonté pendant l'initialisation (double montage de React en dev)
+      this.app.destroy(true, { children: true });
+      return;
+    }
+    host.appendChild(this.app.canvas);
+    this.app.canvas.setAttribute('aria-label', 'Carte');
+    this.app.canvas.tabIndex = 0;
+    this.world.addChild(this.backdrop, this.scene.root, this.overlay);
+    this.app.stage.addChild(this.world);
+    this.scene.onAsyncChange = () => (this.dirty = true);
+
+    this.unsub = useEditor.subscribe(() => (this.dirty = true));
+    this.app.ticker.add(() => this.frame());
+    this.bindInput(this.app.canvas);
+    this.ready = true;
+    this.fit();
+  }
+
+  destroy() {
+    this.disposed = true;
+    this.unsub?.();
+    this.cleanup.forEach((f) => f());
+    if (this.ready) this.app.destroy(true, { children: true });
+  }
+
+  get activeTool(): Tool | null {
+    const t = useEditor.getState().tool;
+    return t === 'pan' ? null : this.tools[t];
+  }
+
+  resetTools() {
+    Object.values(this.tools).forEach((t) => t.reset());
+    this.dirty = true;
+  }
+
+  /** Cadre toute la carte dans la vue */
+  fit() {
+    const { doc } = useEditor.getState();
+    const w = this.app.screen.width;
+    const h = this.app.screen.height;
+    const z = Math.min((w - 80) / (doc.width * CELL), (h - 80) / (doc.height * CELL));
+    this.zoom = Math.max(0.05, Math.min(4, z));
+    this.pan = { x: (w - doc.width * CELL * this.zoom) / 2, y: (h - doc.height * CELL * this.zoom) / 2 };
+    this.onZoom?.(this.zoom);
+    this.dirty = true;
+  }
+
+  zoomBy(factor: number, at?: { x: number; y: number }) {
+    const c = at ?? { x: this.app.screen.width / 2, y: this.app.screen.height / 2 };
+    const next = Math.max(0.05, Math.min(4, this.zoom * factor));
+    const wx = (c.x - this.pan.x) / this.zoom;
+    const wy = (c.y - this.pan.y) / this.zoom;
+    this.zoom = next;
+    this.pan = { x: c.x - wx * next, y: c.y - wy * next };
+    this.onZoom?.(this.zoom);
+    this.dirty = true;
+  }
+
+  /** Cases -> coordonnées client (page), pour les tests */
+  cellToClient(x: number, y: number): { x: number; y: number } {
+    const r = this.app.canvas.getBoundingClientRect();
+    return { x: r.left + this.pan.x + x * CELL * this.zoom, y: r.top + this.pan.y + y * CELL * this.zoom };
+  }
+
+  /** Coordonnées écran (relatives au canvas) -> cases */
+  toCell(sx: number, sy: number): Vec2 {
+    return { x: (sx - this.pan.x) / this.zoom / CELL, y: (sy - this.pan.y) / this.zoom / CELL };
+  }
+
+  /** Coordonnées client (page) -> cases */
+  clientToCell(cx: number, cy: number): Vec2 {
+    const r = this.app.canvas.getBoundingClientRect();
+    return this.toCell(cx - r.left, cy - r.top);
+  }
+
+  private frame() {
+    const s = useEditor.getState();
+    if (s.levelIndex !== this.lastLevelIndex || s.doc.id !== this.lastDocId) {
+      this.scene.invalidate();
+      if (s.doc.id !== this.lastDocId && this.lastDocId) this.fit();
+      this.lastLevelIndex = s.levelIndex;
+      this.lastDocId = s.doc.id;
+    }
+    if (!this.dirty) return;
+    this.dirty = false;
+    this.world.position.set(this.pan.x, this.pan.y);
+    this.world.scale.set(this.zoom);
+    const level = currentLevel(s);
+    const pixel = 1 / this.zoom;
+    this.scene.update(s.doc, level, {
+      mode: s.viewMode,
+      showGrid: s.showGrid,
+      gridWidth: Math.max(1, Math.round(pixel * 100) / 100),
+      editorMarkers: true,
+      ambiance: s.ambiance,
+      terrainPpc: EDITOR_TERRAIN_PPC,
+      getAsset,
+    });
+    const b = this.backdrop;
+    b.clear();
+    b.rect(10, 14, s.doc.width * CELL, s.doc.height * CELL).fill({ color: 0x000000, alpha: 0.45 });
+    b.rect(0, 0, s.doc.width * CELL, s.doc.height * CELL).fill(0x2a2d33);
+    this.overlay.clear();
+    this.overlay.rect(0, 0, s.doc.width * CELL, s.doc.height * CELL).stroke({ width: 2 * pixel, color: 0x000000, alpha: 0.6 });
+    this.tools.select.overlay(this.overlay); // sélection, toujours visible
+    if (this.activeTool && this.activeTool !== this.tools.select) this.activeTool.overlay(this.overlay);
+  }
+
+  private info(e: PointerEvent | MouseEvent): PointerInfo {
+    const r = this.app.canvas.getBoundingClientRect();
+    return {
+      p: this.toCell(e.clientX - r.left, e.clientY - r.top),
+      shift: e.shiftKey,
+      alt: e.altKey,
+      ctrl: e.ctrlKey || e.metaKey,
+      button: e.button,
+      pixel: 1 / (this.zoom * CELL),
+      detail: e.detail,
+    };
+  }
+
+  private bindInput(canvas: HTMLCanvasElement) {
+    const on = <K extends keyof HTMLElementEventMap>(el: HTMLElement | Window, type: K, fn: (e: HTMLElementEventMap[K]) => void, opts?: AddEventListenerOptions) => {
+      el.addEventListener(type, fn as EventListener, opts);
+      this.cleanup.push(() => el.removeEventListener(type, fn as EventListener, opts));
+    };
+
+    on(canvas, 'contextmenu', (e) => e.preventDefault());
+    on(canvas, 'pointerdown', (e) => {
+      canvas.focus();
+      canvas.setPointerCapture(e.pointerId);
+      const s = useEditor.getState();
+      if (e.button === 1 || (e.button === 0 && (this.spaceDown || s.tool === 'pan')) || (e.button === 2 && s.tool !== 'wall')) {
+        this.panning = { x: e.clientX, y: e.clientY, px: this.pan.x, py: this.pan.y };
+        canvas.style.cursor = 'grabbing';
+        return;
+      }
+      if (e.button !== 0 && e.button !== 2) return;
+      this.pressed = e.button === 0;
+      this.activeTool?.down(this.info(e));
+      this.dirty = true;
+    });
+    on(canvas, 'pointermove', (e) => {
+      if (this.panning) {
+        this.pan = { x: this.panning.px + e.clientX - this.panning.x, y: this.panning.py + e.clientY - this.panning.y };
+        this.dirty = true;
+        return;
+      }
+      const info = this.info(e);
+      this.onCursor?.(info.p);
+      this.activeTool?.move(info, this.pressed);
+      this.dirty = true;
+    });
+    const end = (e: PointerEvent) => {
+      if (this.panning) {
+        this.panning = null;
+        this.updateCursor();
+        return;
+      }
+      if (!this.pressed) return;
+      this.pressed = false;
+      this.activeTool?.up(this.info(e));
+      this.dirty = true;
+    };
+    on(canvas, 'pointerup', end);
+    on(canvas, 'pointercancel', end);
+    on(canvas, 'pointerleave', () => {
+      this.onCursor?.(null);
+    });
+    on(
+      canvas,
+      'wheel',
+      (e) => {
+        e.preventDefault();
+        const r = canvas.getBoundingClientRect();
+        if (e.ctrlKey || !e.shiftKey) this.zoomBy(Math.exp(-e.deltaY * 0.0015), { x: e.clientX - r.left, y: e.clientY - r.top });
+        else {
+          this.pan = { x: this.pan.x - e.deltaY, y: this.pan.y };
+          this.dirty = true;
+        }
+      },
+      { passive: false },
+    );
+    on(window, 'keydown', (e) => {
+      if (e.key === ' ' && !isTyping(e)) {
+        this.spaceDown = true;
+        canvas.style.cursor = 'grab';
+        e.preventDefault();
+      }
+    });
+    on(window, 'keyup', (e) => {
+      if (e.key === ' ') {
+        this.spaceDown = false;
+        this.updateCursor();
+      }
+    });
+
+    // glisser-déposer depuis la bibliothèque
+    on(canvas, 'dragover', (e) => {
+      if (e.dataTransfer?.types.includes('application/x-carte-asset')) {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'copy';
+      }
+    });
+    on(canvas, 'drop', (e) => {
+      const id = e.dataTransfer?.getData('application/x-carte-asset');
+      if (!id) return;
+      e.preventDefault();
+      const p = this.clientToCell(e.clientX, e.clientY);
+      const placed = placeObjectAt(id, p, e.shiftKey);
+      if (placed) {
+        useEditor.getState().set({ tool: 'select', placingAssetId: id });
+        useEditor.getState().select([{ kind: 'object', id: placed }]);
+      }
+      canvas.focus();
+    });
+  }
+
+  /** Gestion clavier de l'outil actif (appelée par l'interface) */
+  handleKey(e: KeyboardEvent): boolean {
+    const handled = this.activeTool?.key?.(e) ?? false;
+    if (handled) this.dirty = true;
+    return handled;
+  }
+
+  updateCursor() {
+    const t = this.activeTool;
+    this.app.canvas.style.cursor = this.spaceDown ? 'grab' : t ? t.cursor : 'grab';
+    this.dirty = true;
+  }
+}
+
+export function isTyping(e: KeyboardEvent) {
+  const el = e.target as HTMLElement | null;
+  return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable);
+}
