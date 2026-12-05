@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { TERRAIN_TEXTURES } from '../assets/builtin';
-import { flushSave, newMap, openCarteFile } from '../io/actions';
+import { GEN_KINDS, GEN_SIZES, type GenKind, type GenOptions, type GenSize } from '../gen';
+import { randomSeedText } from '../gen/random';
+import { REGION_SHAPES, type RegionShape } from '../gen/region';
+import { flushSave, generateNewMap, newMap, openCarteFile } from '../io/actions';
 import { downloadBlob, safeFileName } from '../io/carteFile';
 import { deleteMap, getMap, listMaps } from '../io/db';
 import { checkExportSize, exportLevelImage, exportSize, type ImageExportOptions } from '../io/exportImage';
@@ -107,6 +110,106 @@ export function NewMapDialog({ onClose }: { onClose: () => void }) {
           }}
         >
           Créer la carte
+        </button>
+      </div>
+    </Dialog>
+  );
+}
+
+// les réglages restent d'une ouverture à l'autre
+let lastGen: GenOptions = { kind: 'dungeon', seed: randomSeedText(), size: 'medium', density: 1, river: true, shape: 'continent' };
+
+export function GenerateDialog({ onClose }: { onClose: () => void }) {
+  const [o, setO] = useState<GenOptions>(lastGen);
+  const [busy, setBusy] = useState(false);
+  const up = (patch: Partial<GenOptions>) => setO((cur) => ({ ...cur, ...patch }));
+  const kind = GEN_KINDS.find((k) => k.id === o.kind)!;
+  const sizes = GEN_SIZES[o.kind];
+  const unit = o.kind === 'region' ? 'km' : 'm';
+  const cell = o.kind === 'region' ? 5 : 1.5;
+  const sizeLabel = (s: GenSize) => {
+    const [w, h] = sizes[s];
+    const name = s === 'small' ? 'Petite' : s === 'medium' ? 'Moyenne' : 'Grande';
+    return `${name} — ${w} × ${h} cases (${Math.round(w * cell)} × ${Math.round(h * cell)} ${unit})`;
+  };
+  const run = async () => {
+    setBusy(true);
+    lastGen = o;
+    // laisse le temps d'afficher « Génération… »
+    await new Promise((r) => setTimeout(r, 30));
+    try {
+      await generateNewMap({ ...o, seed: o.seed.trim() || randomSeedText() });
+      lastGen = { ...o, seed: randomSeedText() };
+      onClose();
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Dialog title="Générer une carte" onClose={onClose}>
+      <div className="segmented" role="group" aria-label="Type de carte à générer">
+        {GEN_KINDS.map((k) => (
+          <button key={k.id} aria-pressed={o.kind === k.id} onClick={() => up({ kind: k.id as GenKind })} style={{ flex: 1 }}>
+            {k.name}
+          </button>
+        ))}
+      </div>
+      <p className="hint">{kind.hint}</p>
+      <label className="field">
+        <span>Graine</span>
+        <span style={{ display: 'flex', gap: 6 }}>
+          <input type="text" aria-label="Graine" value={o.seed} onChange={(e) => up({ seed: e.target.value })} style={{ width: 160 }} />
+          <button className="secondary" title="Nouvelle graine au hasard" onClick={() => up({ seed: randomSeedText() })}>
+            Au hasard
+          </button>
+        </span>
+      </label>
+      <label className="field">
+        <span>Taille</span>
+        <select value={o.size} onChange={(e) => up({ size: e.target.value as GenSize })}>
+          {(['small', 'medium', 'large'] as GenSize[]).map((s) => (
+            <option key={s} value={s}>
+              {sizeLabel(s)}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="field">
+        <span>Densité</span>
+        <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          <small>clairsemé</small>
+          <input type="range" aria-label="Densité" min={0.5} max={1.5} step={0.1} value={o.density} onChange={(e) => up({ density: Number(e.target.value) })} />
+          <small>foisonnant</small>
+        </span>
+      </label>
+      {o.kind === 'village' && (
+        <label className="field">
+          <span>Rivière et pont</span>
+          <input type="checkbox" checked={o.river ?? true} onChange={(e) => up({ river: e.target.checked })} />
+        </label>
+      )}
+      {o.kind === 'region' && (
+        <label className="field">
+          <span>Forme des terres</span>
+          <select value={o.shape} onChange={(e) => up({ shape: e.target.value as RegionShape })}>
+            {REGION_SHAPES.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      <p className="hint">
+        La même graine redonne toujours la même carte. Le résultat est une carte normale : déplace les murs, change les portes, repeins le sol, ajoute ou retire des objets.
+        La carte actuelle reste enregistrée (Fichier › Ouvrir).
+      </p>
+      <div className="dialog-actions">
+        <button className="secondary" onClick={onClose}>
+          Annuler
+        </button>
+        <button className="primary" disabled={busy} onClick={run}>
+          {busy ? 'Génération…' : 'Générer la carte'}
         </button>
       </div>
     </Dialog>

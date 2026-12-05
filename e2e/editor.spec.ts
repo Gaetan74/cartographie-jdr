@@ -274,3 +274,37 @@ test('carte de région : rivière, semis de montagnes, texte', async ({ page }) 
   expect(lv.labels[0].text).toBe('Val de Brume');
   expect(errors).toEqual([]);
 });
+
+test('générer un donjon puis le retoucher', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await open(page);
+  await page.getByRole('button', { name: 'Générer…' }).click();
+  await page.getByRole('group', { name: 'Type de carte à générer' }).getByRole('button', { name: 'Donjon', exact: true }).click();
+  await page.getByLabel('Graine').fill('e2e-crypte');
+  await page.getByRole('button', { name: 'Générer la carte' }).click();
+  // en intégration continue (WebGL logiciel), le premier rendu de la carte générée est lent
+  await expect(page.locator('.dialog')).toHaveCount(0, { timeout: 120_000 });
+  let lv = await level(page);
+  expect(lv.walls.length).toBeGreaterThan(2);
+  expect(lv.openings.length).toBeGreaterThan(1);
+  expect(lv.objects.length).toBeGreaterThan(10);
+  const name = await page.evaluate(() => window.__carto.store.getState().doc.name);
+  expect(name).not.toBe('Nouvelle carte');
+  // même graine = même plan
+  const walls = JSON.stringify(lv.walls.map((w: any) => w.points));
+  await page.getByRole('button', { name: 'Générer…' }).click();
+  await page.getByLabel('Graine').fill('e2e-crypte');
+  await page.getByRole('button', { name: 'Générer la carte' }).click();
+  // en intégration continue (WebGL logiciel), le premier rendu de la carte générée est lent
+  await expect(page.locator('.dialog')).toHaveCount(0, { timeout: 120_000 });
+  lv = await level(page);
+  expect(JSON.stringify(lv.walls.map((w: any) => w.points))).toBe(walls);
+  // c'est une carte normale : on peut annuler une retouche
+  const before = lv.objects.length;
+  await page.evaluate(() => window.__carto.store.getState().edit((l: any) => { l.objects.pop(); }));
+  expect((await level(page)).objects.length).toBe(before - 1);
+  await page.keyboard.press('Control+z');
+  expect((await level(page)).objects.length).toBe(before);
+  expect(errors).toEqual([]);
+});
