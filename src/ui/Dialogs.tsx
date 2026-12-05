@@ -4,6 +4,9 @@ import { flushSave, newMap, openCarteFile } from '../io/actions';
 import { downloadBlob, safeFileName } from '../io/carteFile';
 import { deleteMap, getMap, listMaps } from '../io/db';
 import { checkExportSize, exportLevelImage, exportSize, type ImageExportOptions } from '../io/exportImage';
+import { exportDd2vtt, exportFoundry } from '../io/exportVtt';
+import { collectVttData, vttSummary } from '../io/vttExport';
+import { getAsset } from '../state/assets';
 import { currentLevel, useEditor } from '../state/store';
 import { Icon } from './icons';
 import { editorRef } from './MapView';
@@ -201,16 +204,27 @@ export function OpenDialog({ onClose }: { onClose: () => void }) {
 
 const PPC_CHOICES = [50, 70, 100, 140, 200];
 
+type ExportPreset = 'eryndral' | 'image' | 'dd2vtt' | 'foundry';
+
 export function ExportDialog({ onClose }: { onClose: () => void }) {
   const doc = useEditor((s) => s.doc);
   const level = useEditor(currentLevel);
-  const [preset, setPreset] = useState<'image' | 'eryndral'>('eryndral');
+  const [preset, setPreset] = useState<ExportPreset>('eryndral');
   const [opts, setOpts] = useState<ImageExportOptions>({ ppc: 100, format: 'png', quality: 0.92, grid: false, mode: 'player', ambiance: useEditor.getState().ambiance });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const set = (o: Partial<ImageExportOptions>) => setOpts((p) => ({ ...p, ...o }));
   const size = exportSize(doc, opts.ppc);
   const sizeError = checkExportSize(doc, opts.ppc);
+  const vtt = preset === 'dd2vtt' || preset === 'foundry';
+  const summary = vtt ? vttSummary(collectVttData(level, getAsset, { mode: 'player' })) : null;
+
+  const choose = (p: ExportPreset) => {
+    setPreset(p);
+    if (p === 'eryndral') set({ grid: false, mode: 'player' });
+    if (p === 'dd2vtt') set({ grid: false, mode: 'player', format: 'png' });
+    if (p === 'foundry') set({ grid: false, mode: 'player', format: 'webp' });
+  };
 
   const run = async () => {
     const view = editorRef.current;
@@ -218,10 +232,20 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
     setBusy(true);
     setError('');
     try {
-      const blob = await exportLevelImage(view.app.renderer, doc, level, opts);
-      const suffix = opts.mode === 'gm' ? '-MJ' : '';
-      downloadBlob(blob, `${safeFileName(doc.name)}${suffix}-${opts.ppc}px.${opts.format}`);
-      useEditor.getState().set({ status: `Image exportée : ${size.width} × ${size.height} px, ${opts.ppc} px par case.` });
+      const renderer = view.app.renderer;
+      if (vtt) {
+        const out = preset === 'dd2vtt' ? await exportDd2vtt(renderer, doc, level, opts) : await exportFoundry(renderer, doc, level, opts);
+        downloadBlob(out.blob, out.filename);
+        const s = vttSummary(out.data);
+        useEditor.getState().set({
+          status: `Export ${preset === 'dd2vtt' ? 'Universal VTT' : 'Foundry'} : ${s.wallSegments + s.objectSegments} murs, ${s.doors + s.secretDoors} porte(s), ${s.windows} fenêtre(s), ${s.lights} lumière(s).`,
+        });
+      } else {
+        const blob = await exportLevelImage(renderer, doc, level, opts);
+        const suffix = opts.mode === 'gm' ? '-MJ' : '';
+        downloadBlob(blob, `${safeFileName(doc.name)}${suffix}-${opts.ppc}px.${opts.format}`);
+        useEditor.getState().set({ status: `Image exportée : ${size.width} × ${size.height} px, ${opts.ppc} px par case.` });
+      }
       onClose();
     } catch (err) {
       setError((err as Error).message);
@@ -233,21 +257,21 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
   return (
     <Dialog title={`Exporter « ${doc.name} »`} onClose={onClose}>
       <div className="choice-grid">
-        <button className="choice" aria-pressed={preset === 'eryndral'} onClick={() => (setPreset('eryndral'), set({ grid: false, mode: 'player' }))}>
+        <button className="choice" aria-pressed={preset === 'eryndral'} onClick={() => choose('eryndral')}>
           <b>Eryndral</b>
           <small>Image sans grille dessinée. Tu poses la grille dans Eryndral à la taille de case indiquée ci-dessous.</small>
         </button>
-        <button className="choice" aria-pressed={preset === 'image'} onClick={() => setPreset('image')}>
+        <button className="choice" aria-pressed={preset === 'image'} onClick={() => choose('image')}>
           <b>Image PNG / WebP</b>
           <small>Pour toute table virtuelle ou pour imprimer, avec ou sans grille, vue MJ ou joueur.</small>
         </button>
-        <button className="choice" disabled>
+        <button className="choice" aria-pressed={preset === 'dd2vtt'} onClick={() => choose('dd2vtt')}>
           <b>Universal VTT (.dd2vtt)</b>
-          <small>Roll20 et Foundry, avec murs, portes et lumières. Arrive à l'étape 4.</small>
+          <small>Roll20 (script « UniversalVTTImporter »), Foundry (module « Universal Battlemap Importer ») et autres : image, murs, portes, lumières.</small>
         </button>
-        <button className="choice" disabled>
+        <button className="choice" aria-pressed={preset === 'foundry'} onClick={() => choose('foundry')}>
           <b>Scène Foundry v12</b>
-          <small>Import natif, avec notes de journal. Arrive à l'étape 4.</small>
+          <small>Archive ZIP : image + scène à importer sans module, avec grille, murs, portes, portes secrètes et lumières.</small>
         </button>
       </div>
       <label className="field">
@@ -260,13 +284,15 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
           ))}
         </select>
       </label>
-      <label className="field">
-        <span>Format</span>
-        <select value={opts.format} onChange={(e) => set({ format: e.target.value as 'png' | 'webp' })}>
-          <option value="png">PNG (sans perte)</option>
-          <option value="webp">WebP (plus léger)</option>
-        </select>
-      </label>
+      {preset !== 'dd2vtt' && (
+        <label className="field">
+          <span>Format</span>
+          <select value={opts.format} onChange={(e) => set({ format: e.target.value as 'png' | 'webp' })} aria-label="Format">
+            <option value="png">PNG (sans perte)</option>
+            <option value="webp">WebP (plus léger)</option>
+          </select>
+        </label>
+      )}
       {preset === 'image' && (
         <>
           <label className="field">
@@ -290,11 +316,23 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
         <span style={{ color: 'var(--ok)' }}>
           <Icon name="check" />
         </span>
-        <div>
-          Image de <b>{size.width} × {size.height} px</b>. Une case = <b>{opts.ppc} px</b>
-          {preset === 'eryndral' ? ' : règle la grille d\'Eryndral sur cette valeur.' : '.'}
-          {opts.mode === 'player' && ' Les notes MJ et les portes secrètes restent cachées.'}
-        </div>
+        {summary ? (
+          <div>
+            Image de <b>{size.width} × {size.height} px</b>, une case = <b>{opts.ppc} px</b>, grille posée par la table virtuelle.
+            <br />
+            Déduit de la carte : <b>{summary.wallSegments}</b> segment(s) de mur, <b>{summary.doors}</b> porte(s)
+            {summary.secretDoors > 0 && <>, <b>{summary.secretDoors}</b> porte(s) secrète(s)</>}, <b>{summary.windows}</b> fenêtre(s),{' '}
+            <b>{summary.objectSegments}</b> bord(s) d'obstacles (arbres, rochers…), <b>{summary.lights}</b> lumière(s)
+            {summary.autoLights > 0 && <> dont {summary.autoLights} venant des torches, feux et lanternes</>}.
+            {preset === 'dd2vtt' && summary.secretDoors > 0 && ' Les portes secrètes deviennent des murs (le format ne les connaît pas).'}
+          </div>
+        ) : (
+          <div>
+            Image de <b>{size.width} × {size.height} px</b>. Une case = <b>{opts.ppc} px</b>
+            {preset === 'eryndral' ? " : règle la grille d'Eryndral sur cette valeur." : '.'}
+            {opts.mode === 'player' && ' Les notes MJ et les portes secrètes restent cachées.'}
+          </div>
+        )}
       </div>
       {(sizeError || error) && <div className="callout error">{sizeError || error}</div>}
       <div className="dialog-actions">
@@ -302,7 +340,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
           Annuler
         </button>
         <button className="primary" disabled={busy || !!sizeError} onClick={run}>
-          {busy ? 'Création de l\'image…' : 'Télécharger l\'image'}
+          {busy ? 'Création…' : preset === 'dd2vtt' ? 'Télécharger le .dd2vtt' : preset === 'foundry' ? 'Télécharger la scène Foundry' : "Télécharger l'image"}
         </button>
       </div>
     </Dialog>
