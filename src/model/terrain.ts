@@ -54,6 +54,28 @@ export function paintTerrain(terrain: TerrainData, mapW: number, mapH: number, s
   });
 }
 
+/**
+ * Remplit l'intérieur d'un polygone (en cases) d'une texture, bord net :
+ * le sol d'une pièce. Chaque sous-case est remplie si son centre est dedans.
+ */
+export function paintTerrainPolygon(terrain: TerrainData, mapW: number, mapH: number, textureId: string, polygon: Vec2[]): boolean {
+  if (polygon.length < 3) return false;
+  const xs = polygon.map((p) => p.x * TERRAIN_SUBDIV);
+  const ys = polygon.map((p) => p.y * TERRAIN_SUBDIV);
+  const rect = { x0: Math.floor(Math.min(...xs)), y0: Math.floor(Math.min(...ys)), x1: Math.ceil(Math.max(...xs)), y1: Math.ceil(Math.max(...ys)) };
+  return applyTerrain(terrain, mapW, mapH, { textureId }, rect, (sx, sy) => {
+    const px = (sx + 0.5) / TERRAIN_SUBDIV;
+    const py = (sy + 0.5) / TERRAIN_SUBDIV;
+    let inside = false;
+    for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+      const a = polygon[i];
+      const b = polygon[j];
+      if (a.y > py !== b.y > py && px < ((b.x - a.x) * (py - a.y)) / (b.y - a.y) + a.x) inside = !inside;
+    }
+    return inside ? 1 : 0;
+  });
+}
+
 export interface HexStroke {
   textureId: string;
   orientation: HexOrientation;

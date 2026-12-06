@@ -1197,6 +1197,29 @@ ${shine('M22 22 H78', '#ffffff', 0.6)}`,
 ${[22, 78].flatMap((x) => [26, 74].map((y) => `<circle cx="${x}" cy="${y}" r="2" fill="#2b2620" stroke="none"/>`)).join('')}`,
   },
   {
+    id: 'trappe-ouverte', name: 'Trappe ouverte', category: 'donjon', tags: ['trappe', 'cave', 'passage', 'échelle', 'niveau', 'descendre'], w: 1, h: 1,
+    body: `<rect x="8" y="8" width="84" height="84" rx="3" fill="#5f3b1f" stroke-width="${SW}"/>
+<rect x="16" y="16" width="68" height="68" fill="#0f0d12" stroke-width="3"/>
+<rect x="16" y="16" width="68" height="68" fill="url(#iron)" fill-opacity="0.25" stroke="none"/>
+<path d="M30 16 V84 M70 16 V84" stroke="url(#wood)" stroke-width="7"/><path d="M30 16 V84 M70 16 V84" stroke-width="1.5"/>
+${[26, 44, 62, 78].map((y, i) => `<path d="M30 ${y} H70" stroke="#a46a3a" stroke-opacity="${(1 - i * 0.25).toFixed(2)}" stroke-width="5"/>`).join('')}
+<rect x="16" y="16" width="68" height="68" fill="none" stroke-width="3"/>
+<path d="M8 8 H92" stroke="#8a8680" stroke-width="5"/>`,
+  },
+  {
+    id: 'escalier-descendant', name: 'Escalier qui descend', category: 'donjon', tags: ['escalier', 'marches', 'descendre', 'cave', 'niveau'], w: 2, h: 2,
+    body: `<rect x="14" y="14" width="172" height="172" fill="#141118" stroke-width="${SW + 0.5}"/>
+${Array.from({ length: 8 }, (_, i) => {
+      const y = 14 + i * 21.5;
+      const inset = i * 5;
+      const c = Math.max(24, 178 - i * 22);
+      return `<rect x="${14 + inset}" y="${y}" width="${172 - inset * 2}" height="21.5" fill="rgb(${c},${c - 6},${c - 4})" stroke-width="${i < 5 ? 2.5 : 1.5}"/>`;
+    }).join('')}
+<path d="M14 14 L54 186 M186 14 L146 186" stroke="#2b2620" stroke-width="3" stroke-opacity="0.6"/>
+<path d="M14 14 V186 M186 14 V186" stroke-width="${SW + 2}"/>
+<path d="M18 17 H182" stroke="#fff" stroke-opacity="0.4" stroke-width="2"/>`,
+  },
+  {
     id: 'marches-rondes', name: 'Marches arrondies', category: 'batiments', tags: ['marches', 'escalier', 'perron', 'temple', 'entrée'], w: 2, h: 1,
     body: `${[0, 1, 2].map((i) => `<path d="M${10 + i * 14} 10 A${90 - i * 14} ${80 - i * 18} 0 0 0 ${190 - i * 14} 10 Z" fill="${['#a19b92', '#b7b2aa', '#cdc8bf'][i]}" stroke-width="${i === 0 ? SW : 3}"/>`).join('')}
 ${shine('M44 14 A56 44 0 0 0 156 14', '#ffffff', 0.6)}`,
@@ -1925,6 +1948,7 @@ export const TERRAIN_TEXTURES: TerrainTextureDef[] = [
   { id: 'plains', name: 'Prairie', color: '#bfc277' },
   { id: 'parchment', name: 'Parchemin', color: '#e8d8b0' },
   { id: 'cave', name: 'Roche de grotte', color: '#6b6560' },
+  { id: 'void', name: 'Vide (autour d\'un étage)', color: '#1d1e23' },
 ];
 
 export const CATEGORY_LABELS: Record<AssetDef['category'], string> = {

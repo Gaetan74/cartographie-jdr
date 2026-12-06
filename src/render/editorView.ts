@@ -1,6 +1,7 @@
 import { Application, Container, Graphics } from 'pixi.js';
 import { linkAt, linkUsable } from '../model/atlas';
-import type { Level, Vec2 } from '../model/types';
+import type { Level, MapDoc, Vec2 } from '../model/types';
+import { isStairAsset, stairAt, stairDestination } from '../model/levels';
 import { followLink } from '../io/actions';
 import { getAsset } from '../state/assets';
 import { currentLevel, useEditor } from '../state/store';
@@ -19,6 +20,10 @@ export class EditorView {
   private world = new Container();
   private backdrop = new Graphics();
   private scene = new MapScene(true);
+  /** Niveau du dessous, en transparence sous le niveau affiché */
+  private ghost = new MapScene(false);
+  private ghostRoot = new Container({ label: 'niveau du dessous' });
+  private ghostCache: { level: Level; objects: Level['objects']; view: Level } | null = null;
   private overlay = new Graphics();
   private tools = createTools();
   private zoom = 0.5;
@@ -57,6 +62,9 @@ export class EditorView {
     this.world.addChild(this.backdrop, this.scene.root, this.overlay);
     this.app.stage.addChild(this.world);
     this.scene.onAsyncChange = () => (this.dirty = true);
+    this.ghost.onAsyncChange = () => (this.dirty = true);
+    this.ghostRoot.addChild(this.ghost.root);
+    this.ghostRoot.alpha = 0.42;
 
     this.unsub = useEditor.subscribe(() => {
       this.dirty = true;
@@ -178,6 +186,7 @@ export class EditorView {
       terrainPpc: EDITOR_TERRAIN_PPC,
       getAsset,
     });
+    this.drawGhost(s.doc, s.levelIndex, s.showLevelBelow && s.viewMode === 'gm');
     const b = this.backdrop;
     b.clear();
     b.rect(10, 14, s.doc.width * CELL, s.doc.height * CELL).fill({ color: 0x000000, alpha: 0.45 });
@@ -185,14 +194,93 @@ export class EditorView {
     this.overlay.clear();
     this.overlay.rect(0, 0, s.doc.width * CELL, s.doc.height * CELL).stroke({ width: 2 * pixel, color: 0x000000, alpha: 0.6 });
     this.drawLinkBadges(level, s.viewMode, s.mapNames, pixel);
+    this.drawStairBadges(s.doc, s.levelIndex, s.viewMode, pixel);
     this.tools.select.overlay(this.overlay); // sélection, toujours visible
     if (this.activeTool && this.activeTool !== this.tools.select) this.activeTool.overlay(this.overlay);
     this.app.render();
   }
 
+  /** Passe à un autre niveau, centré sur un point (l'escalier d'arrivée, sélectionné) */
+  goToLevel(index: number, focus?: Vec2, selectId?: string) {
+    const s = useEditor.getState();
+    s.setLevel(index);
+    if (selectId && s.viewMode === 'gm' && s.tool === 'select') s.select([{ kind: 'object', id: selectId }]);
+    if (focus) this.centerOn(focus, this.zoom);
+    const lv = useEditor.getState().doc.levels[index];
+    if (lv) s.set({ status: `Niveau : ${lv.name}` });
+    this.dirty = true;
+  }
+
   /** Redessine la carte à la prochaine image (après un usage du moteur hors de la vue) */
   requestRender() {
     this.dirty = true;
+  }
+
+  /**
+   * Niveau du dessous en transparence (murs, portes et escaliers seulement),
+   * juste au-dessus du terrain : pour poser les murs d'un étage pile
+   * au-dessus de ceux du rez-de-chaussée. Repère d'éditeur, jamais exporté.
+   */
+  private drawGhost(doc: MapDoc, index: number, enabled: boolean) {
+    const below = enabled && index > 0 ? doc.levels[index - 1] : null;
+    if (!below) {
+      this.scene.setUnderlay(null);
+      this.ghostCache = null;
+      return;
+    }
+    let c = this.ghostCache;
+    if (!c || c.level !== below) {
+      const objects = c && c.level.objects === below.objects ? c.objects : below.objects.filter((o) => o.stairs || isStairAsset(o.assetId));
+      const view: Level = {
+        ...below,
+        objects,
+        labels: [], paths: [], cliffs: [], lights: [], roofs: [], traps: [], notes: [],
+        // calques de la vue fantôme : visibles même si masqués sur le niveau du dessous
+        layers: c && c.level.layers === below.layers ? c.view.layers : below.layers.map((l) => ({ ...l, visible: true })),
+      };
+      c = this.ghostCache = { level: below, objects, view };
+    }
+    this.ghost.update(doc, c.view, {
+      mode: 'gm',
+      showGrid: false,
+      gridWidth: 1,
+      editorMarkers: false,
+      ambiance: false,
+      notes: 'none',
+      roofs: false,
+      roofPpc: 48,
+      terrainPpc: EDITOR_TERRAIN_PPC,
+      getAsset,
+    });
+    this.scene.setUnderlay(this.ghostRoot);
+  }
+
+  /**
+   * Pastille sur chaque escalier relié à un autre niveau : flèche vers le
+   * haut ou vers le bas (rouge si le niveau d'arrivée n'existe plus).
+   */
+  private drawStairBadges(doc: MapDoc, index: number, mode: 'gm' | 'player', pixel: number) {
+    const level = doc.levels[index];
+    const g = this.overlay;
+    for (const o of level.objects) {
+      if (!o.stairs || (mode === 'player' && o.hidden)) continue;
+      const l = level.layers.find((x) => x.id === o.layerId);
+      if (!l || !l.visible || (mode === 'player' && !l.playerVisible)) continue;
+      const dest = stairDestination(doc, o);
+      const a = getAsset(o.assetId);
+      const quarter = Math.round(o.rotation / 90) % 2 !== 0;
+      const w = (a?.footprint.w ?? 1) * o.scale;
+      const h = (a?.footprint.h ?? 1) * o.scale;
+      const x = (o.position.x - (quarter ? h : w) * 0.42) * CELL;
+      const y = (o.position.y - (quarter ? w : h) * 0.42) * CELL;
+      const r = 9 * pixel;
+      g.circle(x, y, r + 2 * pixel).fill({ color: 0x101216, alpha: 0.85 });
+      g.circle(x, y, r).fill(dest ? 0x6cc6c0 : 0xe07a6a);
+      const up = !dest || dest.levelIndex > index;
+      const d = up ? -1 : 1;
+      g.moveTo(x, y + d * 5 * pixel).lineTo(x, y - d * 4 * pixel).stroke({ width: 2 * pixel, color: 0x0d1a1a, cap: 'round' });
+      g.poly([x - 4 * pixel, y - d * 0.5 * pixel, x, y - d * 5.5 * pixel, x + 4 * pixel, y - d * 0.5 * pixel]).fill(0x0d1a1a);
+    }
   }
 
   /**
@@ -287,7 +375,16 @@ export class EditorView {
     on(canvas, 'dblclick', (e) => {
       const s = useEditor.getState();
       if (s.tool !== 'select' && s.tool !== 'pan' && s.viewMode !== 'player') return;
-      const hit = linkAt(currentLevel(s), this.clientToCell(e.clientX, e.clientY), getAsset, s.viewMode);
+      const p = this.clientToCell(e.clientX, e.clientY);
+      // escalier relié : on passe à l'autre niveau, sur l'escalier d'arrivée
+      const stair = stairAt(currentLevel(s), p, getAsset, s.viewMode);
+      const dest = stair && stairDestination(s.doc, stair);
+      if (dest) {
+        e.preventDefault();
+        this.goToLevel(dest.levelIndex, dest.position, dest.objectId);
+        return;
+      }
+      const hit = linkAt(currentLevel(s), p, getAsset, s.viewMode);
       if (!hit) return;
       e.preventDefault();
       s.cancelGesture();

@@ -145,6 +145,19 @@ input[type='checkbox'] { accent-color: var(--accent); }
 .layer .count { color: var(--text-faint); font-size: 12px; }
 .layer .icon-btn { width: 26px; height: 26px; }
 .layer .icon-btn.off { color: #5d636e; }
+/* ─── Niveaux ─── */
+.levels { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.levels .level { width: 100%; display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; border: 1px solid transparent; background: none; text-align: left; }
+.levels .level:hover { background: var(--panel-2); }
+.levels .level.active { background: var(--accent-soft); border-color: var(--accent); }
+.levels .grow { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.levels .count { color: var(--text-faint); font-size: 12px; }
+.floor-badge { flex: 0 0 auto; min-width: 34px; text-align: center; font-size: 11px; font-weight: 600; padding: 2px 4px; border-radius: 5px; background: #24414a; color: #9fe0da; }
+.levels-panel .field .input { max-width: 150px; }
+button.danger { background: transparent; border: 1px solid var(--danger); color: var(--danger); border-radius: 8px; padding: 7px 14px; }
+.level-switch { position: absolute; left: 12px; bottom: 12px; display: flex; align-items: center; gap: 4px; background: rgba(22,24,29,0.92); border: 1px solid var(--border); border-radius: 10px; padding: 4px; font-size: 13px; }
+.level-switch .name { padding: 0 8px; white-space: nowrap; }
+.level-switch .icon-btn { width: 28px; height: 28px; }
 .readiness { background: var(--panel-2); border-radius: 10px; padding: 10px 12px; display: flex; gap: 10px; }
 .readiness b { display: block; margin-bottom: 2px; }
 

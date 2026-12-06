@@ -57,6 +57,8 @@ export interface EditorState {
   nightPreview: boolean;
   /** Toits affichés dans l'éditeur (masqués : on voit et on modifie l'intérieur) */
   showRoofs: boolean;
+  /** Niveau du dessous en transparence sous le niveau affiché */
+  showLevelBelow: boolean;
   roofStyle: RoofStyle;
   roofShape: RoofShape;
   viewMode: 'gm' | 'player';
@@ -116,6 +118,8 @@ export interface EditorState {
   undo(): void;
   redo(): void;
   loadDoc(doc: MapDoc): void;
+  /** Passe à un autre niveau de la carte (cave, étage…) */
+  setLevel(index: number): void;
   select(sel: SelectionRef[]): void;
   set(partial: Partial<EditorState>): void;
 }
@@ -145,6 +149,7 @@ export const useEditor = create<EditorState>()((set, get) => ({
   ambiance: true,
   nightPreview: false,
   showRoofs: true,
+  showLevelBelow: true,
   roofStyle: 'tiles',
   roofShape: 'gable',
   viewMode: 'gm',
@@ -251,6 +256,13 @@ export const useEditor = create<EditorState>()((set, get) => ({
 
   loadDoc(doc) {
     set({ doc, levelIndex: 0, past: [], future: [], gestureBase: null, selection: [], revision: get().revision + 1 });
+  },
+
+  setLevel(index) {
+    const s = get();
+    if (index < 0 || index >= s.doc.levels.length || index === s.levelIndex) return;
+    s.cancelGesture();
+    set({ levelIndex: index, selection: [] });
   },
 
   select: (selection) => set({ selection }),

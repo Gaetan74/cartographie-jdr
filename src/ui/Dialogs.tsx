@@ -10,7 +10,8 @@ import { atlasTree } from '../model/atlas';
 import { downloadBlob, safeFileName } from '../io/carteFile';
 import { deleteMap, listMaps, type MapSummary } from '../io/db';
 import { checkExportSize, exportLevelImage, exportSize, type ImageExportOptions } from '../io/exportImage';
-import { exportDd2vtt, exportFoundry, exportRoofOverlay, exportRoofPack } from '../io/exportVtt';
+import { exportDd2vtt, exportDd2vttLevels, exportFoundry, exportFoundryLevels, exportImageLevels, exportRoofOverlay, exportRoofPack } from '../io/exportVtt';
+import { stairsOf } from '../model/levels';
 import { collectVttData, vttSummary } from '../io/vttExport';
 import { getAsset } from '../state/assets';
 import { currentLevel, useEditor } from '../state/store';
@@ -391,15 +392,28 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
   const [preset, setPreset] = useState<ExportPreset>('eryndral');
   const [opts, setOpts] = useState<ImageExportOptions>({ ppc: 100, format: 'png', quality: 0.92, grid: false, mode: 'player', ambiance: useEditor.getState().ambiance, notes: false, night: false });
   const [foundryNotes, setFoundryNotes] = useState(true);
-  const roofCount = level.roofs.length;
+  const multi = doc.levels.length > 1;
+  /** Carte à plusieurs niveaux : tous (un fichier par niveau) ou celui affiché */
+  const [scope, setScope] = useState<'all' | 'current'>('all');
+  const all = multi && scope === 'all';
+  const inScope = all ? doc.levels : [level];
+  const stairCount = all ? doc.levels.reduce((n, _, i) => n + stairsOf(doc, i).length, 0) : 0;
+  const roofCount = inScope.reduce((n, lv) => n + lv.roofs.length, 0);
   /** Eryndral / image : toits peints, absents, ou livrés à part (ZIP) */
   const [roofMode, setRoofMode] = useState<'with' | 'without' | 'separate'>('separate');
   const [foundryRoofs, setFoundryRoofs] = useState(true);
   const [roofOverlay, setRoofOverlay] = useState(false);
-  const noteCount = level.notes.length;
-  const secrets = secretsSummary(level);
+  const noteCount = inScope.reduce((n, lv) => n + lv.notes.length, 0);
+  const secrets = inScope.map(secretsSummary).reduce((a, b) => ({
+    traps: a.traps + b.traps,
+    revealedTraps: a.revealedTraps + b.revealedTraps,
+    secretDoors: a.secretDoors + b.secretDoors,
+    hiddenObjects: a.hiddenObjects + b.hiddenObjects,
+  }));
   const [foundrySecrets, setFoundrySecrets] = useState(true);
-  const playerNoteCount = level.notes.filter((n) => n.playerVisible).length;
+  const playerNoteCount = inScope.reduce((n, lv) => n + lv.notes.filter((x) => x.playerVisible).length, 0);
+  const [progress, setProgress] = useState('');
+  const onProgress = (i: number, n: number) => setProgress(`niveau ${i + 1} / ${n}`);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const set = (o: Partial<ImageExportOptions>) => setOpts((p) => ({ ...p, ...o }));
@@ -412,7 +426,11 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
   const vtt = preset === 'dd2vtt' || preset === 'foundry';
   const docGrid = useEditor((s) => s.doc.grid);
   const hexName = docGrid.type === 'hex' ? (docGrid.orientation === 'pointy' ? 'hexagones pointe en haut' : 'hexagones à plat') : null;
-  const summary = vtt ? vttSummary(collectVttData(level, getAsset, { mode: 'player' })) : null;
+  const summary = vtt
+    ? inScope
+        .map((lv) => vttSummary(collectVttData(lv, getAsset, { mode: 'player' })))
+        .reduce((a, b) => Object.fromEntries(Object.entries(a).map(([k, v]) => [k, v + b[k as keyof typeof b]])) as typeof a)
+    : null;
 
   const choose = (p: ExportPreset) => {
     setPreset(p);
@@ -430,7 +448,21 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
     setError('');
     try {
       const renderer = view.app.renderer;
-      if (vtt) {
+      if (all) {
+        if (preset === 'foundry') {
+          const out = await exportFoundryLevels(renderer, doc, { ...opts, withNotes: foundryNotes, withRoofs: foundryRoofs, withSecrets: foundrySecrets }, onProgress);
+          downloadBlob(out.blob, out.filename);
+          useEditor.getState().set({ status: `Export Foundry : ${out.levels} scènes (une par niveau), ${out.stairs} escalier(s) reliés d'une scène à l'autre.` });
+        } else if (preset === 'dd2vtt') {
+          const out = await exportDd2vttLevels(renderer, doc, opts, onProgress);
+          downloadBlob(out.blob, out.filename);
+          useEditor.getState().set({ status: `Export Universal VTT : ${doc.levels.length} fichiers .dd2vtt (un par niveau).` });
+        } else {
+          const out = await exportImageLevels(renderer, doc, opts, roofCount ? roofMode : 'with', onProgress);
+          downloadBlob(out.blob, out.filename);
+          useEditor.getState().set({ status: `${doc.levels.length} images exportées (une par niveau, ${size.width} × ${size.height} px), avec niveaux.json.` });
+        }
+      } else if (vtt) {
         const out = preset === 'dd2vtt' ? await exportDd2vtt(renderer, doc, level, opts) : await exportFoundry(renderer, doc, level, { ...opts, withNotes: foundryNotes, withRoofs: foundryRoofs, withSecrets: foundrySecrets });
         downloadBlob(out.blob, out.filename);
         if (preset === 'dd2vtt' && roofCount && roofOverlay) {
@@ -460,6 +492,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
       setError((err as Error).message);
     } finally {
       setBusy(false);
+      setProgress('');
     }
   };
 
@@ -483,6 +516,15 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
           <small>Archive ZIP : image + scène à importer sans module, avec grille, murs, portes, portes secrètes et lumières.</small>
         </button>
       </div>
+      {multi && (
+        <label className="field">
+          <span>Niveaux</span>
+          <select aria-label="Niveaux à exporter" value={scope} onChange={(e) => setScope(e.target.value as typeof scope)}>
+            <option value="all">Tous les niveaux ({doc.levels.length}) : un fichier par niveau</option>
+            <option value="current">Seulement « {level.name} »</option>
+          </select>
+        </label>
+      )}
       <label className="field">
         <span>Résolution</span>
         <select value={opts.ppc} onChange={(e) => set({ ppc: Number(e.target.value) })} aria-label="Pixels par case">
@@ -600,13 +642,28 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
           </div>
         )}
       </div>
+      {all && (
+        <div className="callout" data-testid="levels-summary">
+          <span style={{ color: 'var(--ok)' }}>
+            <Icon name="check" />
+          </span>
+          <div>
+            <b>{doc.levels.length} niveaux</b> ({[...doc.levels].reverse().map((lv) => lv.name).join(', ')}), {stairCount} escalier(s) relié(s).{' '}
+            {preset === 'foundry'
+              ? 'Archive ZIP : une scène par niveau et une macro qui les crée toutes ; dans Foundry, un jeton qui entre sur un escalier passe sur la scène de l’autre niveau.'
+              : preset === 'dd2vtt'
+                ? 'Archive ZIP : un fichier .dd2vtt par niveau, à importer comme autant de cartes.'
+                : 'Archive ZIP : une image par niveau, même taille et même grille, et niveaux.json (où mène chaque escalier, en pixels).'}
+          </div>
+        </div>
+      )}
       {(sizeError || error) && <div className="callout error">{sizeError || error}</div>}
       <div className="dialog-actions">
         <button className="secondary" onClick={onClose}>
           Annuler
         </button>
         <button className="primary" disabled={busy || !!sizeError} onClick={run}>
-          {busy ? 'Création…' : preset === 'dd2vtt' ? 'Télécharger le .dd2vtt' : preset === 'foundry' ? 'Télécharger la scène Foundry' : roofCount > 0 && roofMode === 'separate' ? 'Télécharger le ZIP' : "Télécharger l'image"}
+          {busy ? `Création…${progress ? ` (${progress})` : ''}` : all ? `Télécharger les ${doc.levels.length} niveaux (ZIP)` : preset === 'dd2vtt' ? 'Télécharger le .dd2vtt' : preset === 'foundry' ? 'Télécharger la scène Foundry' : roofCount > 0 && roofMode === 'separate' ? 'Télécharger le ZIP' : "Télécharger l'image"}
         </button>
       </div>
     </Dialog>
@@ -637,6 +694,8 @@ const SHORTCUTS: [string, string][] = [
   ['G', 'Afficher / masquer la grille'],
   ['Maj (pendant un tracé)', 'Sans magnétisme'],
   ['Double-clic', 'Sur un lieu relié (pastille loupe) : ouvrir sa carte de détail'],
+  ['Double-clic sur un escalier', 'Passer au niveau où il mène (pastille flèche)'],
+  ['Pg.préc / Pg.suiv', 'Monter / descendre d\'un niveau'],
 ];
 
 export function HelpDialog({ onClose }: { onClose: () => void }) {

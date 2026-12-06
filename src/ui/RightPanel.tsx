@@ -12,6 +12,7 @@ import { deleteSelection, mirrorSelection, rotateSelection } from '../tools/tool
 import { Icon } from './icons';
 import { canSavePrefab } from '../io/prefabs';
 import { LinkPanel } from './LinkPanel';
+import { LevelsPanel, StairPanel } from './LevelsPanel';
 import { TargetPanel } from './TargetPanel';
 import { NoteEditor, PlaceNotes } from './NotesPanel';
 
@@ -528,6 +529,7 @@ function Properties() {
         </div>
         {remove}
       </div>
+      <StairPanel id={sel.id} />
       <LinkPanel key={sel.id} kind="object" id={sel.id} />
       <PlaceNotes kind="object" id={sel.id} />
       </>
@@ -737,6 +739,7 @@ function SaveAsPrefab() {
 export function RightPanel() {
   return (
     <aside className="sidepanel right" aria-label="Calques et propriétés">
+      <LevelsPanel />
       <Layers />
       <div className="panel-section grow" style={{ padding: 0 }}>
         <Properties />

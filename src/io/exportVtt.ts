@@ -8,6 +8,8 @@ import { getAsset } from '../state/assets';
 import { exportLevelImage, type ImageExportOptions } from './exportImage';
 import { buildDd2vtt, buildFoundryScene, buildRoofManifest, collectVttData, hiddenTiles, roofPlacements, type RoofPlacement } from './vttExport';
 import { buildFoundryNotes, foundryNotesMacro } from './foundryNotes';
+import { buildLevelsManifest, foundryLevelsMacro, foundryLevelsReadme, levelFilePrefix, levelIds, levelSceneName, levelsReadme, stairRegions } from './levelsExport';
+import { floorOf } from '../model/levels';
 
 /** Nom de fichier sans espaces ni accents (chemins Foundry, URL) */
 export function slug(name: string): string {
@@ -158,18 +160,30 @@ de la scène (onglet Fond).
 ${secretNote}${roofNote}${hexNote}`;
 }
 
-/** Scène Foundry : archive ZIP avec l'image, le JSON de scène et un mode d'emploi */
-export async function exportFoundry(renderer: Renderer, doc: MapDoc, level: Level, opts: ImgOpts & { withNotes?: boolean; withRoofs?: boolean; withSecrets?: boolean }) {
+type FoundryOpts = ImgOpts & { withNotes?: boolean; withRoofs?: boolean; withSecrets?: boolean };
+
+/**
+ * Un niveau pour Foundry : image (sans toits), images des toits et des objets
+ * cachés, données de la scène et notes du MJ. `names` place les fichiers.
+ */
+async function foundryLevel(
+  renderer: Renderer,
+  doc: MapDoc,
+  level: Level,
+  opts: FoundryOpts,
+  names: { image: string; roofDir: string; objectDir: string },
+  extra: { regions?: Record<string, unknown>[] } = {},
+) {
   // la carte part sans toits : ils deviennent des tuiles qui s'effacent
   const image = await exportLevelImage(renderer, doc, level, { ...opts, grid: false, mode: 'player', night: false, roofs: false });
-  const base = slug(doc.name);
-  const imagePath = `${FOUNDRY_FOLDER}/${base}.${opts.format}`;
+  const files = new Map<string, Blob>([[names.image, image]]);
   const data = collectVttData(level, getAsset, { mode: 'player' });
-  const roofs = opts.withRoofs === false ? [] : await roofFiles(level, opts.ppc, (i) => `${FOUNDRY_FOLDER}/${base}-toits/toit-${String(i + 1).padStart(2, '0')}.png`);
+  const roofs = opts.withRoofs === false ? [] : await roofFiles(level, opts.ppc, (i) => `${names.roofDir}/toit-${String(i + 1).padStart(2, '0')}.png`);
+  for (const r of roofs) files.set(r.placement.file, r.blob);
   // objets cachés : une image par sorte d'objet, puis une tuile cachée chacun
   const assetFiles = new Map<string, { path: string; blob: Blob }>();
   const withSecrets = opts.withSecrets !== false;
-  const hidden = withSecrets ? hiddenTiles(level, getAsset, (assetId) => `${FOUNDRY_FOLDER}/${base}-objets/${slug(assetId)}`) : [];
+  const hidden = withSecrets ? hiddenTiles(level, getAsset, (assetId) => `${names.objectDir}/${slug(assetId)}`) : [];
   for (const t of hidden) {
     if (assetFiles.has(t.file)) continue;
     const a = getAsset(level.objects.find((o) => o.id === t.id)!.assetId);
@@ -178,16 +192,25 @@ export async function exportFoundry(renderer: Renderer, doc: MapDoc, level: Leve
     const ext = blob.type.includes('svg') ? 'svg' : blob.type.includes('webp') ? 'webp' : blob.type.includes('jpeg') ? 'jpg' : 'png';
     assetFiles.set(t.file, { path: `${t.file}.${ext}`, blob });
   }
+  for (const f of assetFiles.values()) files.set(f.path, f.blob);
   const tiles = hidden.filter((t) => assetFiles.has(t.file)).map((t) => ({ ...t, file: assetFiles.get(t.file)!.path }));
   const traps = withSecrets ? (level.traps ?? []).filter((t) => level.layers.some((l) => l.id === t.layerId && l.visible)) : [];
-  const scene = buildFoundryScene(doc, data, { ppc: opts.ppc, imagePath, ambientLight: level.ambientLight, roofs: roofs.map((r) => r.placement), traps, hiddenTiles: tiles });
+  const scene = buildFoundryScene(doc, data, { ppc: opts.ppc, imagePath: names.image, ambientLight: level.ambientLight, roofs: roofs.map((r) => r.placement), traps, hiddenTiles: tiles });
+  if (extra.regions?.length) scene.regions = [...scene.regions, ...(extra.regions as typeof scene.regions)];
+  const notes = opts.withNotes === false && !traps.length ? null : buildFoundryNotes(doc, opts.withNotes === false ? { ...level, notes: [] } : level, { ppc: opts.ppc, withTraps: withSecrets });
+  return { files, scene, data, notes, roofs: roofs.length, traps: traps.length, hidden: tiles.length };
+}
+
+/** Scène Foundry : archive ZIP avec l'image, le JSON de scène et un mode d'emploi */
+export async function exportFoundry(renderer: Renderer, doc: MapDoc, level: Level, opts: FoundryOpts) {
+  const base = slug(doc.name);
+  const imagePath = `${FOUNDRY_FOLDER}/${base}.${opts.format}`;
+  const out = await foundryLevel(renderer, doc, level, opts, { image: imagePath, roofDir: `${FOUNDRY_FOLDER}/${base}-toits`, objectDir: `${FOUNDRY_FOLDER}/${base}-objets` });
+  const { scene, notes } = out;
   const sceneFile = `fvtt-Scene-${base}.json`;
   const zip = new JSZip();
-  zip.file(imagePath, image);
-  for (const r of roofs) zip.file(r.placement.file, r.blob);
-  for (const f of assetFiles.values()) zip.file(f.path, f.blob);
+  for (const [path, blob] of out.files) zip.file(path, blob);
   zip.file(sceneFile, JSON.stringify(scene, null, 2));
-  const notes = opts.withNotes === false && !traps.length ? null : buildFoundryNotes(doc, opts.withNotes === false ? { ...level, notes: [] } : level, { ppc: opts.ppc, withTraps: withSecrets });
   const macroFile = `macro-notes-mj-${base}.js`;
   if (notes) {
     zip.file(macroFile, foundryNotesMacro(doc, notes));
@@ -201,19 +224,159 @@ export async function exportFoundry(renderer: Renderer, doc: MapDoc, level: Leve
       imagePath,
       doc.grid.type === 'hex' ? (doc.grid.orientation === 'pointy' ? 'pointy' : 'flat') : undefined,
       notes ? { macroFile, count: notes.notes.length } : undefined,
-      roofs.length,
-      { traps: traps.length, hidden: tiles.length },
+      out.roofs,
+      { traps: out.traps, hidden: out.hidden },
     ),
   );
   return {
     blob: await zip.generateAsync({ type: 'blob' }),
     filename: `${base}-foundry.zip`,
-    data,
+    data: out.data,
     notes: notes?.notes.length ?? 0,
-    roofs: roofs.length,
-    traps: traps.length,
-    hidden: tiles.length,
+    roofs: out.roofs,
+    traps: out.traps,
+    hidden: out.hidden,
   };
+}
+
+/**
+ * Tous les niveaux pour Foundry : une scène par niveau, les escaliers
+ * reliés d'une scène à l'autre (régions « Téléporter le jeton »), et une
+ * macro qui crée le tout en gardant les identifiants.
+ */
+export async function exportFoundryLevels(renderer: Renderer, doc: MapDoc, opts: FoundryOpts, onProgress?: (i: number, n: number) => void) {
+  const base = slug(doc.name);
+  const ids = levelIds(doc);
+  const zip = new JSZip();
+  const scenes: Record<string, unknown>[] = [];
+  const journals: unknown[] = [];
+  const pins: { sceneId: string; notes: unknown[] }[] = [];
+  const sceneFiles: string[] = [];
+  let stairs = 0;
+  let notesCount = 0;
+  const totals = { roofs: 0, traps: 0, hidden: 0 };
+  let data: ReturnType<typeof collectVttData> | null = null;
+  for (let i = 0; i < doc.levels.length; i++) {
+    onProgress?.(i, doc.levels.length);
+    const level = doc.levels[i];
+    const prefix = levelFilePrefix(level, i, slug);
+    const regions = stairRegions(doc, i, opts.ppc, getAsset, ids);
+    stairs += regions.length;
+    const out = await foundryLevel(
+      renderer,
+      doc,
+      level,
+      opts,
+      { image: `${FOUNDRY_FOLDER}/${base}/${prefix}.${opts.format}`, roofDir: `${FOUNDRY_FOLDER}/${base}/${prefix}-toits`, objectDir: `${FOUNDRY_FOLDER}/${base}/objets` },
+      { regions },
+    );
+    for (const [path, blob] of out.files) zip.file(path, blob);
+    const scene = {
+      ...out.scene,
+      _id: ids.scenes[i],
+      name: levelSceneName(doc, level),
+      navName: level.name,
+      navigation: true,
+      navOrder: doc.levels.length - i,
+      flags: { 'cartographie-jdr': { ...(out.scene.flags['cartographie-jdr'] as object), levelId: level.id, floor: floorOf(level) } },
+    };
+    scenes.push(scene);
+    // sans les régions des escaliers : importé à la main, l'id de la scène change
+    const file = `fvtt-Scene-${base}-${prefix}.json`;
+    sceneFiles.push(file);
+    const { _id: _drop, ...manual } = scene;
+    zip.file(file, JSON.stringify({ ...manual, regions: manual.regions.filter((r) => !(r.flags['cartographie-jdr'] as { stairId?: string }).stairId) }, null, 2));
+    if (out.notes) {
+      journals.push(...out.notes.journals);
+      pins.push({ sceneId: ids.scenes[i], notes: out.notes.notes });
+      notesCount += out.notes.notes.length;
+    }
+    totals.roofs += out.roofs;
+    totals.traps += out.traps;
+    totals.hidden += out.hidden;
+    data = data ? mergeVtt(data, out.data) : out.data;
+  }
+  const macroFile = `macro-creer-niveaux-${base}.js`;
+  zip.file(macroFile, foundryLevelsMacro(doc, scenes, { journals, pins }));
+  zip.file('LISEZMOI.txt', foundryLevelsReadme(doc, FOUNDRY_FOLDER, macroFile, sceneFiles, stairs));
+  return {
+    blob: await zip.generateAsync({ type: 'blob' }),
+    filename: `${base}-${doc.levels.length}-niveaux-foundry.zip`,
+    data: data!,
+    notes: notesCount,
+    stairs,
+    levels: doc.levels.length,
+    ...totals,
+  };
+}
+
+function mergeVtt(a: ReturnType<typeof collectVttData>, b: ReturnType<typeof collectVttData>): ReturnType<typeof collectVttData> {
+  const out = { ...a } as unknown as Record<string, unknown>;
+  for (const [k, v] of Object.entries(b)) {
+    const prev = out[k];
+    out[k] = Array.isArray(prev) && Array.isArray(v) ? [...prev, ...v] : typeof prev === 'number' && typeof v === 'number' ? prev + v : prev;
+  }
+  return out as unknown as ReturnType<typeof collectVttData>;
+}
+
+/** Universal VTT, tous les niveaux : un .dd2vtt par niveau dans une archive */
+export async function exportDd2vttLevels(renderer: Renderer, doc: MapDoc, opts: ImgOpts, onProgress?: (i: number, n: number) => void) {
+  const zip = new JSZip();
+  const files: { image: string }[] = [];
+  let data: ReturnType<typeof collectVttData> | null = null;
+  for (let i = 0; i < doc.levels.length; i++) {
+    onProgress?.(i, doc.levels.length);
+    const out = await exportDd2vtt(renderer, doc, doc.levels[i], opts);
+    const name = `${levelFilePrefix(doc.levels[i], i, slug)}.dd2vtt`;
+    zip.file(name, out.blob);
+    files.push({ image: name });
+    data = data ? mergeVtt(data, out.data) : out.data;
+  }
+  zip.file('LISEZMOI.txt', levelsReadme(doc, files, opts.ppc, 'dd2vtt'));
+  return { blob: await zip.generateAsync({ type: 'blob' }), filename: `${slug(doc.name)}-${doc.levels.length}-niveaux-dd2vtt.zip`, data: data! };
+}
+
+/**
+ * Image (Eryndral ou autre), tous les niveaux : une image par niveau, les
+ * toits séparés de chaque niveau dans un dossier à son nom s'il le faut, et
+ * niveaux.json qui décrit les escaliers d'un niveau à l'autre.
+ */
+export async function exportImageLevels(
+  renderer: Renderer,
+  doc: MapDoc,
+  opts: ImgOpts & Pick<ImageExportOptions, 'grid' | 'mode' | 'notes' | 'night'>,
+  roofMode: 'with' | 'without' | 'separate',
+  onProgress?: (i: number, n: number) => void,
+) {
+  const zip = new JSZip();
+  const files: { image: string; roofs?: string }[] = [];
+  let roofCount = 0;
+  for (let i = 0; i < doc.levels.length; i++) {
+    onProgress?.(i, doc.levels.length);
+    const level = doc.levels[i];
+    const prefix = levelFilePrefix(level, i, slug);
+    const separate = roofMode === 'separate' && level.roofs.length > 0;
+    if (separate) {
+      // un dossier par niveau, au format « toits séparés » habituel (carte.png, toits/, toits.json)
+      const image = `${prefix}/carte.${opts.format}`;
+      zip.file(image, await exportLevelImage(renderer, doc, level, { ...opts, roofs: false }));
+      const roofs = await roofFiles(level, opts.ppc, (j) => `toits/toit-${String(j + 1).padStart(2, '0')}.png`);
+      for (const f of roofs) zip.file(`${prefix}/${f.placement.file}`, f.blob);
+      zip.file(`${prefix}/toits.png`, await roofOverlay(doc, roofs, opts.ppc));
+      const manifest = buildRoofManifest(doc, roofs.map((f) => f.placement), { ppc: opts.ppc, mapImage: `carte.${opts.format}`, overlayImage: 'toits.png' });
+      zip.file(`${prefix}/toits.json`, JSON.stringify(manifest, null, 2));
+      roofCount += roofs.length;
+      files.push({ image, roofs: `${prefix}/toits.json` });
+    } else {
+      const image = `${prefix}.${opts.format}`;
+      zip.file(image, await exportLevelImage(renderer, doc, level, { ...opts, roofs: roofMode === 'with' }));
+      files.push({ image });
+    }
+  }
+  zip.file('niveaux.json', JSON.stringify(buildLevelsManifest(doc, files, opts.ppc, getAsset, opts.mode), null, 2));
+  zip.file('LISEZMOI.txt', levelsReadme(doc, files, opts.ppc, 'image') + (roofCount ? `\nNiveaux avec des toits : un dossier au nom du niveau, avec la carte sans toits\n(carte.*), les toits séparés et toits.json, décrit ci-dessous.\n\n${roofPackReadme(opts.ppc, roofCount)}` : ''));
+  const suffix = opts.mode === 'gm' ? '-MJ' : '';
+  return { blob: await zip.generateAsync({ type: 'blob' }), filename: `${slug(doc.name)}${suffix}-${doc.levels.length}-niveaux-${opts.ppc}px.zip`, roofs: roofCount };
 }
 
 /**
