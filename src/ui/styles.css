@@ -223,3 +223,8 @@ textarea.notetext { min-height: 150px; line-height: 1.45; }
 .notepreview p, .notepreview ul, .notepreview ol { margin: 0 0 6px; }
 .notepreview ul, .notepreview ol { padding-left: 18px; }
 .notepreview h4, .notepreview h5, .notepreview h6 { margin: 6px 0 4px; font-size: 13px; }
+.target-choice { display: flex; flex-direction: column; gap: 6px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+.target-choice .hint { margin: 0; }
+.field-label { font-size: 13px; color: var(--text); font-weight: 600; }
+.target-badge { padding: 1px 8px; border-radius: 999px; background: var(--panel-2); color: var(--text); }
+.crop-preview { display: block; background: var(--bg-deep); border: 1px solid var(--border); border-radius: 6px; cursor: crosshair; touch-action: none; }

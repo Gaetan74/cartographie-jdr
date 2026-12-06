@@ -191,6 +191,11 @@ export function MapView() {
       <div className="statusbar">
         <span>{inside && cell ? `${hex ? 'Hexagone' : 'Case'} ${cell.col + 1}, ${cell.row + 1}` : 'Hors carte'}</span>
         <span data-testid="grid-label">{gridLabel(doc.grid)}</span>
+        {doc.target === 'eryndral' && (
+          <span className="target-badge" data-testid="target-badge" title="Carte pour Eryndral : 60 × 60 cases au plus, exports compris">
+            Eryndral · {doc.width} × {doc.height} / 60 × 60
+          </span>
+        )}
         <label>
           <input type="checkbox" checked={snap} onChange={(e) => set({ snap: e.target.checked })} />
           Magnétisme

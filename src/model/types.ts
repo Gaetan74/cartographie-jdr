@@ -267,6 +267,12 @@ export interface MapDecor {
   coastEcho: boolean;
 }
 
+/**
+ * Table virtuelle visée : « eryndral » borne la carte à 60 × 60 cases
+ * (exports compris) ; absent = « other » (cartes d'avant ce réglage).
+ */
+export type MapTarget = 'eryndral' | 'other';
+
 export interface MapDoc {
   version: number;
   id: string;
@@ -274,6 +280,8 @@ export interface MapDoc {
   /** Dimensions en cases */
   width: number;
   height: number;
+  /** Table virtuelle visée (voir model/target.ts) */
+  target?: MapTarget;
   grid: GridSettings;
   /** Absent = aucun habillage (cartes de combat) */
   decor?: MapDecor;
