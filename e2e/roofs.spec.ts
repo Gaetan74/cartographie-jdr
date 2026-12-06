@@ -67,6 +67,8 @@ test('export Foundry : carte sans toits + une tuile qui s’efface par toit', as
   await houseWithRoof(page);
   await page.getByRole('button', { name: 'Exporter' }).click();
   await page.getByRole('button', { name: /Scène Foundry/ }).click();
+  // 50 px par case : images quatre fois plus légères (l'intégration continue rend en WebGL logiciel)
+  await page.getByLabel('Pixels par case').selectOption('50');
   await expect(page.getByTestId('export-summary')).toContainText('tuile en surplomb');
   const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Télécharger la scène Foundry' }).click()]);
   const JSZip = (await import('jszip')).default;
@@ -74,11 +76,11 @@ test('export Foundry : carte sans toits + une tuile qui s’efface par toit', as
   expect(zip.file('cartographie-jdr/nouvelle-carte-toits/toit-01.png')).not.toBeNull();
   const scene = JSON.parse(await zip.file('fvtt-Scene-nouvelle-carte.json')!.async('string'));
   expect(scene.tiles).toHaveLength(1);
-  expect(scene.tiles[0]).toMatchObject({ x: 128, y: 128, width: 745, height: 545, occlusion: { mode: 1, alpha: 0 } });
+  expect(scene.tiles[0]).toMatchObject({ x: 64, y: 64, width: 373, height: 273, occlusion: { mode: 1, alpha: 0 } });
   expect(scene.tiles[0].texture.src).toBe('cartographie-jdr/nouvelle-carte-toits/toit-01.png');
   expect(scene.tiles[0].elevation).toBeGreaterThanOrEqual(scene.foregroundElevation);
   const png = Buffer.from(await zip.file('cartographie-jdr/nouvelle-carte-toits/toit-01.png')!.async('uint8array'));
-  expect(png.readUInt32BE(16)).toBe(745);
+  expect(png.readUInt32BE(16)).toBe(373);
   expect(await zip.file('LISEZMOI.txt')!.async('string')).toContain("s'efface");
 });
 
@@ -86,15 +88,16 @@ test('export Eryndral : carte sans toits + toits séparés et toits.json', async
   await houseWithRoof(page);
   await page.getByRole('button', { name: 'Exporter' }).click();
   await expect(page.getByLabel('Toits à l’export')).toHaveValue('separate');
+  await page.getByLabel('Pixels par case').selectOption('50');
   const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Télécharger le ZIP' }).click()]);
   expect(dl.suggestedFilename()).toBe('nouvelle-carte-toits-separes.zip');
   const JSZip = (await import('jszip')).default;
   const zip = await JSZip.loadAsync(readFileSync(await dl.path()));
   expect(Object.keys(zip.files).filter((f) => !f.endsWith('/')).sort()).toEqual(['LISEZMOI.txt', 'carte.png', 'toits.json', 'toits.png', 'toits/toit-01.png']);
   const m = JSON.parse(await zip.file('toits.json')!.async('string'));
-  expect(m).toMatchObject({ format: 'cartographie-jdr/toits', version: 1, map: { image: 'carte.png', width: 3000, height: 2000, pixelsPerCell: 100 } });
-  expect(m.roofs[0]).toMatchObject({ image: 'toits/toit-01.png', x: 128, y: 128, width: 745, height: 545, material: 'thatch', hide: 'fade' });
+  expect(m).toMatchObject({ format: 'cartographie-jdr/toits', version: 1, map: { image: 'carte.png', width: 1500, height: 1000, pixelsPerCell: 50 } });
+  expect(m.roofs[0]).toMatchObject({ image: 'toits/toit-01.png', x: 64, y: 64, width: 373, height: 273, material: 'thatch', hide: 'fade' });
   expect(m.roofs[0].outline).toHaveLength(4);
   const overlay = Buffer.from(await zip.file('toits.png')!.async('uint8array'));
-  expect(overlay.readUInt32BE(16)).toBe(3000);
+  expect(overlay.readUInt32BE(16)).toBe(1500);
 });

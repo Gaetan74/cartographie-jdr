@@ -151,7 +151,7 @@ export class EditorView {
       ambiance: s.ambiance,
       night: s.nightPreview,
       roofs: s.showRoofs,
-      roofPpc: 64,
+      roofPpc: 48,
       terrainPpc: EDITOR_TERRAIN_PPC,
       getAsset,
     });
