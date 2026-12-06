@@ -31,8 +31,8 @@ const waitName = (page: Page, name: string) => page.waitForFunction((n) => windo
 
 test('atlas : relier un village et une grotte, entrer, remonter, vue joueur, fichier', async ({ page, browser }) => {
   // long parcours : trois cartes générées, un rechargement, un second navigateur
-  // sur la CI (WebGL logiciel, deux workers) ce parcours prend de 5 à 8 min selon la machine
-  test.setTimeout(process.env.CI ? 720_000 : 240_000);
+  // (moins d'une minute depuis que la carte n'est redessinée qu'en cas de changement)
+  test.setTimeout(process.env.CI ? 360_000 : 240_000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await open(page);
