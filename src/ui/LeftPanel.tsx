@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { BUILTIN_ASSETS, CATEGORY_LABELS, SCATTER_SETS, TERRAIN_TEXTURES } from '../assets/builtin';
+import { DECOR_THEMES } from '../assets/decors';
 import { LABEL_STYLE_NAMES } from '../render/labelDecor';
 import { BORDER_COLORS } from '../render/pathDecor';
 import type { LabelStyle, PathKind } from '../model/types';
@@ -426,6 +427,7 @@ const CATEGORIES: (AssetCategory | 'all')[] = ['all', 'region', 'mobilier', 'pay
 function Library() {
   const [query, setQuery] = useState('');
   const [cat, setCat] = useState<AssetCategory | 'all'>('all');
+  const [theme, setTheme] = useState<string | null>(null);
   const [over, setOver] = useState(false);
   const userAssets = useEditor((s) => s.userAssets);
   const placing = useEditor((s) => s.placingAssetId);
@@ -433,10 +435,14 @@ function Library() {
 
   const list = useMemo(() => {
     const q = query.trim().toLowerCase();
+    const tag = DECOR_THEMES.find((t) => t.id === theme)?.tag;
     return [...BUILTIN_ASSETS, ...userAssets].filter(
-      (a) => (cat === 'all' || a.category === cat) && (!q || a.name.toLowerCase().includes(q) || a.tags.some((t) => t.includes(q))),
+      (a) =>
+        (cat === 'all' || a.category === cat) &&
+        (!tag || a.tags.includes(tag)) &&
+        (!q || a.name.toLowerCase().includes(q) || a.tags.some((t) => t.includes(q))),
     );
-  }, [query, cat, userAssets]);
+  }, [query, cat, theme, userAssets]);
 
   const choose = (id: string) => useEditor.getState().set({ placingAssetId: id, tool: 'object' });
 
@@ -445,6 +451,7 @@ function Library() {
     const added = await importImages(files);
     if (added.length) {
       setCat('perso');
+      setTheme(null);
       choose(added[0].id);
     }
   };
@@ -462,6 +469,20 @@ function Library() {
         {CATEGORIES.map((c) => (
           <button key={c} className="chip" aria-pressed={cat === c} onClick={() => setCat(c)}>
             {c === 'all' ? 'Tout' : CATEGORY_LABELS[c]}
+          </button>
+        ))}
+      </div>
+      <div className="chips themes" role="group" aria-label="Thèmes">
+        {DECOR_THEMES.map((t) => (
+          <button
+            key={t.id}
+            className="chip"
+            aria-pressed={theme === t.id}
+            data-theme={t.id}
+            title={`Tout pour un décor : ${t.label.toLowerCase()}`}
+            onClick={() => setTheme(theme === t.id ? null : t.id)}
+          >
+            {t.label}
           </button>
         ))}
       </div>

@@ -360,6 +360,8 @@ function furnishRoom(f: Furnisher, r: Room, rng: Rng, density: number) {
       for (let i = 0; i < n(Math.max(2, area / 10)); i++) f.anywhere('tombeau', 1, 2, { margin: 1, rotate: true, reserve: 1 });
       if (chance(rng, 0.5)) f.anywhere('brasero', 1, 1, { margin: 1 });
       if (chance(rng, 0.5)) f.anywhere('fissures', 2, 2, { freeRotation: true });
+      if (chance(rng, 0.5)) f.anywhere('ossements', 1, 1, { freeRotation: true });
+      if (chance(rng, 0.4)) f.cornerDecor('toile-araignee', 2);
       break;
     case 'temple':
       f.againstWall('autel', 2, 1);
@@ -367,12 +369,18 @@ function furnishRoom(f: Furnisher, r: Room, rng: Rng, density: number) {
       if (chance(rng, 0.6)) f.againstWall('statue', 1, 1, undefined, { blocksSight: true });
       if (chance(rng, 0.4)) f.anywhere('cercle-rituel', 2, 2, { margin: 1 });
       for (let i = 0; i < n(2); i++) f.anywhere('chandelier', 1, 1, { margin: 1 });
+      if (chance(rng, 0.5)) f.againstWall('porte-cierges', 2, 1);
+      if (chance(rng, 0.4)) f.anywhere('brule-encens', 1, 1, { margin: 1 });
+      if (chance(rng, 0.3)) f.corner('reliquaire');
       break;
     case 'bibliotheque':
+      if (chance(rng, 0.7)) f.againstWall('bibliotheque-haute', 3, 1, undefined, { blocksSight: true });
       for (let i = 0; i < n(3) + 1; i++) f.againstWall('etagere', 2, 1);
       f.anywhere('bureau', 2, 1, { margin: 1 });
       for (let i = 0; i < n(2); i++) f.anywhere('livres', 1, 1);
       if (chance(rng, 0.5)) f.anywhere('chandelier', 1, 1);
+      if (chance(rng, 0.5)) f.corner(chance(rng, 0.5) ? 'globe' : 'pupitre');
+      if (chance(rng, 0.4)) f.anywhere('parchemins', 1, 1);
       break;
     case 'piliers': {
       // deux rangées de colonnes

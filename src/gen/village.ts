@@ -394,11 +394,14 @@ function buildHouse(b: LevelBuilder, rng: Rng, h: House, level: MapDoc['levels']
       f.anywhere('chandelier', 1, 1, { margin: 1 });
       break;
     case 'forge':
+      f.againstWall('foyer-forge', 2, 2);
+      f.anywhere('enclume', 1, 1, { margin: 1 });
+      f.againstWall('ratelier-outils', 2, 1);
+      f.corner('cuve-trempe');
       f.againstWall('etabli', 2, 1);
-      f.anywhere('brasero', 1, 1, { margin: 1 });
-      f.corner('tonneau');
+      if (chance(rng, 0.6)) f.againstWall('soufflet', 2, 1);
+      if (chance(rng, 0.6)) f.corner('tas-charbon');
       f.corner('caisse');
-      f.againstWall('etagere', 2, 1);
       if (chance(rng, 0.5)) f.anywhere('corde', 1, 1);
       break;
     case 'grange':
@@ -420,7 +423,8 @@ function buildHouse(b: LevelBuilder, rng: Rng, h: House, level: MapDoc['levels']
       f.againstWall('autel', 2, 1, h.w < h.h ? (h.door === 'bottom' ? ['top'] : ['bottom']) : h.door === 'left' ? ['right'] : ['left']);
       for (let i = 0; i < 3; i++) f.anywhere('banc', 2, 1, { margin: 1, reserve: 0 });
       f.anywhere('chandelier', 1, 1);
-      f.anywhere('chandelier', 1, 1);
+      f.anywhere(chance(rng, 0.5) ? 'porte-cierges' : 'chandelier', chance(rng, 0.5) ? 2 : 1, 1);
+      if (chance(rng, 0.5)) f.corner('benitier');
       break;
     default:
       f.againstWall(chance(rng, 0.4) ? 'lit-double' : 'lit', chance(rng, 0.4) ? 2 : 1, 2);

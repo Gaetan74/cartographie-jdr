@@ -120,6 +120,24 @@ export class Furnisher {
     return false;
   }
 
+  /**
+   * Décor plat logé dans un coin (toile d'araignée…) : le coin haut-gauche du
+   * dessin est tourné vers le coin de la pièce. Ne réserve aucune case.
+   */
+  cornerDecor(assetId: string, size: number) {
+    const { room } = this;
+    const k = Math.floor(this.rng() * 4);
+    const h = size / 2;
+    const spots: [number, number][] = [
+      [room.x + h, room.y + h],
+      [room.x + room.w - h, room.y + h],
+      [room.x + room.w - h, room.y + room.h - h],
+      [room.x + h, room.y + room.h - h],
+    ];
+    const [x, y] = spots[k];
+    this.b.object(assetId, { x, y }, { rotation: k * 90 });
+  }
+
   /** Torche fixée au mur (case libre contre un mur) */
   torch(): boolean {
     const { room } = this;
