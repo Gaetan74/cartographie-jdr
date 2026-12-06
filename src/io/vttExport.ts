@@ -12,7 +12,8 @@
 
 import { cutWall, dist, openingGeometry } from '../model/geometry';
 import { collectLights, lightPresetFor, type LightAnimation } from '../model/lights';
-import type { AssetDef, Layer, Level, MapDoc, OpeningKind, OpeningState, Roof, RoofOcclusion, RoofShape, RoofStyle, Vec2 } from '../model/types';
+import type { AssetDef, Layer, Level, MapDoc, OpeningKind, OpeningState, Roof, RoofOcclusion, RoofShape, RoofStyle, Trap, Vec2 } from '../model/types';
+import { trapDCs, trapKind } from '../model/traps';
 import { roofFrame } from '../model/roofs';
 
 /** Segment bloquant, en cases */
@@ -126,6 +127,8 @@ export function collectVttData(
 
   for (const obj of level.objects) {
     if (!layerUsable(level.layers, obj.layerId, opts.mode)) continue;
+    // un objet caché ne doit pas se trahir par son contour
+    if (obj.hidden && opts.mode === 'player') continue;
     const asset = getAsset(obj.assetId);
     if (obj.blocksSight && asset) {
       const round = asset.category === 'paysage' || asset.tags.some((t) => ['arbre', 'rocher', 'colonne'].includes(t));
@@ -136,7 +139,7 @@ export function collectVttData(
     }
   }
 
-  for (const l of collectLights(level, getAsset, (id) => layerUsable(level.layers, id, opts.mode))) {
+  for (const l of collectLights(level, getAsset, (id) => layerUsable(level.layers, id, opts.mode), opts.mode)) {
     const { layerId: _layer, ...rest } = l;
     void _layer;
     lights.push({ ...rest, position: rp(l.position) });
@@ -283,6 +286,25 @@ export interface FoundryOptions {
   rand?: () => number;
   /** Toits : tuiles en surplomb qui s'effacent quand un jeton entre dessous */
   roofs?: RoofPlacement[];
+  /** Pièges : régions visibles du MJ seul */
+  traps?: Trap[];
+  /** Objets cachés : tuiles cachées aux joueurs, que le MJ peut révéler */
+  hiddenTiles?: HiddenTile[];
+}
+
+/** Objet caché exporté comme tuile cachée */
+export interface HiddenTile {
+  id: string;
+  /** Chemin de l'image de l'objet dans les données de Foundry */
+  file: string;
+  /** Centre, en cases */
+  center: Vec2;
+  /** Taille, en cases */
+  w: number;
+  h: number;
+  rotation: number;
+  mirror: boolean;
+  name: string;
 }
 
 export function buildFoundryScene(doc: MapDoc, data: VttData, opts: FoundryOptions) {
@@ -387,7 +409,7 @@ export function buildFoundryScene(doc: MapDoc, data: VttData, opts: FoundryOptio
     walls,
     lights,
     tokens: [],
-    tiles: (opts.roofs ?? []).map((r, i) => ({
+    tiles: [...(opts.roofs ?? []).map((r, i) => ({
       _id: id(),
       texture: { src: r.file, anchorX: 0.5, anchorY: 0.5, offsetX: 0, offsetY: 0, fit: 'fill', scaleX: 1, scaleY: 1, rotation: 0, tint: '#ffffff', alphaThreshold: 0.75 },
       x: r.x,
@@ -406,13 +428,86 @@ export function buildFoundryScene(doc: MapDoc, data: VttData, opts: FoundryOptio
       video: { loop: true, autoplay: true, volume: 0 },
       flags: { 'cartographie-jdr': { roofId: r.id } },
     })),
+    ...(opts.hiddenTiles ?? []).map((t, i) => hiddenTileDoc(t, ppc, id(), i)),
+    ],
     drawings: [],
     notes: [],
     sounds: [],
-    regions: [],
+    regions: (opts.traps ?? []).map((t) => trapRegion(t, ppc, id)),
     templates: [],
     flags: { 'cartographie-jdr': { source: 'Cartographie JDR', docId: doc.id, pixelsPerCell: ppc } },
   };
+}
+
+/** CONST.REGION_VISIBILITY : toujours visible du MJ, jamais des joueurs */
+export const REGION_VISIBILITY_GAMEMASTER = 1;
+
+/**
+ * Piège -> région Foundry v12 : rectangle rouge que seul le MJ voit, et qui
+ * met la partie en pause quand un personnage de joueur y entre (comportement
+ * « Mettre en pause » du cœur de Foundry).
+ */
+export function trapRegion(t: Trap, ppc: number, id: () => string) {
+  const px = (v: number) => Math.round(v * ppc);
+  const dcs = trapDCs(t);
+  const name = `Piège : ${t.name.trim() || trapKind(t.kind).label}${dcs ? ` (${dcs})` : ''}`;
+  return {
+    _id: id(),
+    name,
+    color: t.revealed ? '#c98a1b' : '#b3261e',
+    shapes: [{ type: 'rectangle', x: px(t.x), y: px(t.y), width: px(t.w), height: px(t.h), rotation: 0, hole: false }],
+    elevation: { bottom: null, top: null },
+    behaviors: t.pauseOnEnter
+      ? [{ _id: id(), name: 'Pause : piège déclenché', type: 'pauseGame', system: { once: false }, disabled: false, flags: {} }]
+      : [],
+    visibility: REGION_VISIBILITY_GAMEMASTER,
+    locked: false,
+    flags: { 'cartographie-jdr': { trapId: t.id, kind: t.kind, revealed: t.revealed } },
+  };
+}
+
+/** Objet caché -> tuile cachée (le MJ la voit en transparence et peut la révéler) */
+export function hiddenTileDoc(t: HiddenTile, ppc: number, _id: string, sort: number) {
+  const width = Math.round(t.w * ppc);
+  const height = Math.round(t.h * ppc);
+  return {
+    _id,
+    texture: { src: t.file, anchorX: 0.5, anchorY: 0.5, offsetX: 0, offsetY: 0, fit: 'fill', scaleX: t.mirror ? -1 : 1, scaleY: 1, rotation: 0, tint: '#ffffff', alphaThreshold: 0.75 },
+    // x, y : coin haut-gauche de la tuile avant rotation
+    x: Math.round(t.center.x * ppc - width / 2),
+    y: Math.round(t.center.y * ppc - height / 2),
+    width,
+    height,
+    elevation: 0,
+    sort: 1000 + sort,
+    rotation: t.rotation,
+    alpha: 1,
+    hidden: true,
+    locked: false,
+    occlusion: { mode: 0, alpha: 0 },
+    restrictions: { light: false, weather: false },
+    video: { loop: true, autoplay: true, volume: 0 },
+    flags: { 'cartographie-jdr': { objectId: t.id, name: t.name } },
+  };
+}
+
+/** Objets cachés d'un niveau, prêts à devenir des tuiles */
+export function hiddenTiles(level: Level, getAsset: (id: string) => AssetDef | undefined, fileOf: (assetId: string) => string): HiddenTile[] {
+  return level.objects
+    .filter((o) => o.hidden && layerUsable(level.layers, o.layerId, 'gm'))
+    .map((o) => {
+      const a = getAsset(o.assetId);
+      return {
+        id: o.id,
+        file: fileOf(o.assetId),
+        center: rp(o.position),
+        w: round2((a?.footprint.w ?? 1) * o.scale),
+        h: round2((a?.footprint.h ?? 1) * o.scale),
+        rotation: o.rotation,
+        mirror: o.mirror,
+        name: a?.name ?? 'Objet caché',
+      };
+    });
 }
 
 /** Résumé lisible pour l'interface */

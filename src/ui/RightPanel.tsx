@@ -1,5 +1,6 @@
 import type { Draft } from 'immer';
-import type { RoofOcclusion, RoofShape, RoofStyle, CliffStyle, FrameStyle, GridSettings, LabelStyle, MapDecor, Level, OpeningKind, OpeningState, PathKind, WallStyle } from '../model/types';
+import type { RoofOcclusion, RoofShape, RoofStyle, CliffStyle, FrameStyle, GridSettings, LabelStyle, MapDecor, Level, OpeningKind, OpeningState, PathKind, TrapKind, WallStyle } from '../model/types';
+import { TRAP_KINDS, trapKind } from '../model/traps';
 import { LABEL_STYLE_NAMES } from '../render/labelDecor';
 import { ROOF_SHAPES, ROOF_STYLES } from '../model/roofs';
 import { getAsset } from '../state/assets';
@@ -34,6 +35,8 @@ function countFor(level: Level, layerId: string, kind: string): number {
       return level.roofs.filter((r) => r.layerId === layerId).length;
     case 'notes':
       return level.notes.filter((n) => n.layerId === layerId).length;
+    case 'traps':
+      return (level.traps ?? []).filter((t) => t.layerId === layerId).length;
     default:
       return 0;
   }
@@ -198,6 +201,89 @@ function Properties() {
           <input type="checkbox" checked={w.blocksMovement} onChange={(e) => up((x) => void (x.blocksMovement = e.target.checked))} />
         </Field>
         <p className="hint">{w.points.length} points · {level.openings.filter((o) => o.wallId === w.id).length} ouverture(s)</p>
+        {remove}
+      </div>
+    );
+  }
+
+  if (sel.kind === 'trap') {
+    const t = level.traps.find((x) => x.id === sel.id);
+    if (!t) return null;
+    const up = (fn: (x: Draft<Level>['traps'][number]) => void) =>
+      edit((lv) => {
+        const x = lv.traps.find((y) => y.id === sel.id);
+        if (x) fn(x);
+      }, `prop:${sel.id}`);
+    const dcField = (label: string, key: 'detectDC' | 'disarmDC') => (
+      <Field label={label}>
+        <input
+          type="number"
+          aria-label={label}
+          min={1}
+          max={40}
+          step={1}
+          value={t[key] ?? ''}
+          placeholder="—"
+          onChange={(e) =>
+            up((x) => {
+              const v = Math.round(Number(e.target.value));
+              if (e.target.value === '' || !(v > 0)) delete x[key];
+              else x[key] = Math.min(40, v);
+            })
+          }
+        />
+      </Field>
+    );
+    return (
+      <div className="panel-section">
+        <div className="panel-title">Piège</div>
+        <input className="input" type="text" aria-label="Nom du piège" value={t.name} onChange={(e) => up((x) => void (x.name = e.target.value))} />
+        <Field label="Type">
+          <select
+            aria-label="Type de piège"
+            value={t.kind}
+            onChange={(e) =>
+              up((x) => {
+                const prev = trapKind(x.kind);
+                const next = trapKind(e.target.value as TrapKind);
+                x.kind = next.id;
+                // le texte et le nom proposés suivent le type, sauf s'ils ont été retouchés
+                if (x.name === prev.name) x.name = next.name;
+                if (x.text === prev.text || !x.text.trim()) x.text = next.text;
+              })
+            }
+          >
+            {TRAP_KINDS.map((k) => (
+              <option key={k.id} value={k.id}>{k.label}</option>
+            ))}
+          </select>
+        </Field>
+        {dcField('DD pour repérer', 'detectDC')}
+        {dcField('DD pour désamorcer', 'disarmDC')}
+        <textarea
+          className="input"
+          aria-label="Effet du piège"
+          rows={5}
+          value={t.text}
+          placeholder="Déclencheur, effet, dégâts…"
+          onChange={(e) => up((x) => void (x.text = e.target.value))}
+        />
+        <Field label="Largeur (cases)">
+          <input type="number" min={0.25} max={60} step={0.5} value={t.w} onChange={(e) => up((x) => void (x.w = Math.max(0.25, Number(e.target.value) || 1)))} />
+        </Field>
+        <Field label="Hauteur (cases)">
+          <input type="number" min={0.25} max={60} step={0.5} value={t.h} onChange={(e) => up((x) => void (x.h = Math.max(0.25, Number(e.target.value) || 1)))} />
+        </Field>
+        <Field label="Découvert">
+          <input type="checkbox" aria-label="Piège découvert par les joueurs" checked={t.revealed} onChange={(e) => up((x) => void (x.revealed = e.target.checked))} />
+        </Field>
+        <Field label="Pause dans Foundry">
+          <input type="checkbox" aria-label="Pause dans Foundry" checked={t.pauseOnEnter} onChange={(e) => up((x) => void (x.pauseOnEnter = e.target.checked))} />
+        </Field>
+        <p className="hint">
+          {t.revealed ? 'Découvert : les joueurs le voient (en orange) dans la vue joueur et sur les images.' : 'Caché aux joueurs : seul le MJ le voit.'} Dans Foundry,
+          zone rouge visible du MJ seul{t.pauseOnEnter ? ', qui met la partie en pause quand un personnage y entre' : ''} ; le détail va dans le journal du MJ.
+        </p>
         {remove}
       </div>
     );
@@ -390,6 +476,20 @@ function Properties() {
             />
           </Field>
         )}
+        <Field label="Caché aux joueurs">
+          <input
+            type="checkbox"
+            aria-label="Objet caché aux joueurs"
+            checked={!!o.hidden}
+            onChange={(e) =>
+              up((x) => {
+                if (e.target.checked) x.hidden = true;
+                else delete x.hidden;
+              })
+            }
+          />
+        </Field>
+        {o.hidden && <p className="hint">Objet caché : seul le MJ le voit. Absent de la vue joueur et des images ; dans Foundry, tuile cachée à révéler quand les joueurs le trouvent.</p>}
         <Field label="Calque">
           <select value={o.layerId} onChange={(e) => up((x) => void (x.layerId = e.target.value))}>
             {objectLayers.map((l) => (

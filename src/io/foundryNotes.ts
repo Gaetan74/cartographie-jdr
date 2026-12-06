@@ -6,8 +6,9 @@
 // fournie dans l'archive crée le journal (identifiants conservés) puis les
 // épingles sur la scène importée.
 
-import { markdownToHtml, noteLabel, sortedNotes } from '../model/notes';
-import type { Level, MapDoc } from '../model/types';
+import { escapeHtml, markdownToHtml, noteLabel, sortedNotes } from '../model/notes';
+import { trapDCs, trapKind } from '../model/traps';
+import type { Level, MapDoc, Note, Trap } from '../model/types';
 import { foundryId } from './vttExport';
 
 /** CONST.DOCUMENT_OWNERSHIP_LEVELS et JOURNAL_ENTRY_PAGE_FORMATS */
@@ -18,10 +19,14 @@ const TEXT_ANCHOR_BOTTOM = 1;
 
 export const NOTE_ICON_GM = 'icons/svg/book.svg';
 export const NOTE_ICON_PLAYER = 'icons/svg/eye.svg';
+/** Épingle des pièges : tête de mort (icône du cœur de Foundry) */
+export const NOTE_ICON_TRAP = 'icons/svg/skull.svg';
 
 export interface FoundryNotesOptions {
   ppc: number;
   rand?: () => number;
+  /** Pièges dans le journal du MJ (une page et une épingle chacun). Défaut : oui */
+  withTraps?: boolean;
 }
 
 export interface FoundryNotes {
@@ -57,45 +62,90 @@ function journal(id: string, name: string, ownership: number, pages: unknown[]) 
   };
 }
 
+/** Entrée du journal : une note du MJ ou un piège */
+interface Entry {
+  key: string;
+  x: number;
+  y: number;
+  label: string;
+  html: string;
+  icon: string;
+  tint: string;
+  flags: Record<string, unknown>;
+}
+
+function trapHtml(t: Trap): string {
+  const dcs = trapDCs(t);
+  const head = `<p><em>Piège — ${escapeHtml(trapKind(t.kind).label)}${t.revealed ? ' (découvert par les joueurs)' : ''}</em></p>`;
+  return head + (dcs ? `<p><strong>${escapeHtml(dcs)}</strong></p>` : '') + (markdownToHtml(t.text) || '');
+}
+
 export function buildFoundryNotes(doc: MapDoc, level: Level, opts: FoundryNotesOptions): FoundryNotes | null {
   const notes = sortedNotes(level.notes);
-  if (!notes.length) return null;
+  const traps = opts.withTraps === false ? [] : (level.traps ?? []);
+  if (!notes.length && !traps.length) return null;
   const id = () => foundryId(opts.rand);
   const suffix = doc.levels.length > 1 ? ` (${level.name})` : '';
+  const ppc = opts.ppc;
+  const noteEntry = (n: Note, player: boolean): Entry => ({
+    key: n.id,
+    x: Math.round(n.position.x * ppc),
+    y: Math.round(n.position.y * ppc),
+    label: noteLabel(n),
+    html: markdownToHtml(n.text) || '<p></p>',
+    icon: player ? NOTE_ICON_PLAYER : NOTE_ICON_GM,
+    tint: player ? '#9be7a6' : '#ffffff',
+    flags: { noteId: n.id },
+  });
+  const trapEntry = (t: Trap): Entry => ({
+    key: t.id,
+    x: Math.round((t.x + t.w / 2) * ppc),
+    y: Math.round((t.y + t.h / 2) * ppc),
+    label: `Piège : ${t.name.trim() || trapKind(t.kind).label}`,
+    html: trapHtml(t),
+    icon: NOTE_ICON_TRAP,
+    tint: '#ff8a7a',
+    flags: { trapId: t.id },
+  });
   const groups = [
-    { player: false, notes: notes.filter((n) => !n.playerVisible), name: `Notes MJ — ${doc.name}${suffix}`, ownership: OWNERSHIP.NONE },
-    { player: true, notes: notes.filter((n) => n.playerVisible), name: `Notes — ${doc.name}${suffix}`, ownership: OWNERSHIP.OBSERVER },
-  ].filter((g) => g.notes.length);
+    {
+      player: false,
+      entries: [...notes.filter((n) => !n.playerVisible).map((n) => noteEntry(n, false)), ...traps.map(trapEntry)],
+      name: `Notes MJ — ${doc.name}${suffix}`,
+      ownership: OWNERSHIP.NONE,
+    },
+    { player: true, entries: notes.filter((n) => n.playerVisible).map((n) => noteEntry(n, true)), name: `Notes — ${doc.name}${suffix}`, ownership: OWNERSHIP.OBSERVER },
+  ].filter((g) => g.entries.length);
 
   const out: FoundryNotes = { journals: [], notes: [] };
   for (const g of groups) {
     const entryId = id();
-    const pages = g.notes.map((n, i) => {
+    const pages = g.entries.map((e, i) => {
       const pageId = id();
       out.notes.push({
         _id: id(),
         entryId,
         pageId,
-        x: Math.round(n.position.x * opts.ppc),
-        y: Math.round(n.position.y * opts.ppc),
-        iconSize: Math.max(32, Math.round(opts.ppc * 0.4)),
-        text: noteLabel(n),
-        fontSize: Math.max(16, Math.min(48, Math.round(opts.ppc * 0.22))),
+        x: e.x,
+        y: e.y,
+        iconSize: Math.max(32, Math.round(ppc * 0.4)),
+        text: e.label,
+        fontSize: Math.max(16, Math.min(48, Math.round(ppc * 0.22))),
         textAnchor: TEXT_ANCHOR_BOTTOM,
         textColor: '#ffffff',
-        texture: { src: g.player ? NOTE_ICON_PLAYER : NOTE_ICON_GM, tint: g.player ? '#9be7a6' : '#ffffff' },
+        texture: { src: e.icon, tint: e.tint },
         global: false,
-        flags: { 'cartographie-jdr': { noteId: n.id } },
+        flags: { 'cartographie-jdr': e.flags },
       });
       return {
         _id: pageId,
-        name: noteLabel(n),
+        name: e.label,
         type: 'text',
         title: { show: true, level: 1 },
-        text: { content: markdownToHtml(n.text) || '<p></p>', format: PAGE_FORMAT_HTML },
+        text: { content: e.html, format: PAGE_FORMAT_HTML },
         sort: (i + 1) * 100000,
         ownership: { default: OWNERSHIP.INHERIT },
-        flags: { 'cartographie-jdr': { noteId: n.id } },
+        flags: { 'cartographie-jdr': e.flags },
       };
     });
     out.journals.push(journal(entryId, g.name, g.ownership, pages));

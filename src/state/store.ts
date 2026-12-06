@@ -2,11 +2,11 @@ import { create } from 'zustand';
 import { produce, type Draft } from 'immer';
 import { createDoc } from '../model/doc';
 import type { Prefab } from '../model/prefab';
-import type { AssetDef, CliffStyle, RoofShape, RoofStyle, LabelStyle, Level, MapDoc, OpeningKind, PathKind, WallStyle } from '../model/types';
+import type { AssetDef, CliffStyle, RoofShape, RoofStyle, LabelStyle, Level, MapDoc, OpeningKind, PathKind, TrapKind, WallStyle } from '../model/types';
 
-export type ToolId = 'select' | 'wall' | 'cliff' | 'path' | 'door' | 'terrain' | 'scatter' | 'object' | 'prefab' | 'label' | 'light' | 'roof' | 'note' | 'pan';
+export type ToolId = 'select' | 'wall' | 'cliff' | 'path' | 'door' | 'terrain' | 'scatter' | 'object' | 'prefab' | 'label' | 'light' | 'roof' | 'trap' | 'note' | 'pan';
 
-export type SelectionKind = 'object' | 'wall' | 'cliff' | 'path' | 'label' | 'opening' | 'light' | 'roof' | 'note';
+export type SelectionKind = 'object' | 'wall' | 'cliff' | 'path' | 'label' | 'opening' | 'light' | 'roof' | 'trap' | 'note';
 export interface SelectionRef {
   kind: SelectionKind;
   id: string;
@@ -74,6 +74,8 @@ export interface EditorState {
   labelSize: number;
   openingKind: OpeningKind;
   openingWidth: number;
+  /** Type des nouveaux pièges */
+  trapKind: TrapKind;
   /** Outil Notes : numéroter les nouveaux repères */
   noteAutoNumber: boolean;
   /** Asset choisi pour l'outil Objet */
@@ -147,6 +149,7 @@ export const useEditor = create<EditorState>()((set, get) => ({
   roofShape: 'gable',
   viewMode: 'gm',
   noteAutoNumber: true,
+  trapKind: 'pit',
   notesBookOpen: false,
   brush: { textureId: 'dirt', radius: 1.5, strength: 0.5, softness: 0.7, erase: false, perHex: true },
   wallStyle: 'stone',

@@ -283,8 +283,10 @@ export function generateDungeon(opts: DungeonOptions): MapDoc {
   // ── 8. Mobilier ──
   const noteRng = makeRng(`donjon-notes:${opts.seed}`);
   const usedTexts = new Set<string>();
+  const furnishers = new Map<Room, Furnisher>();
   for (const r of kept) {
     const f = new Furnisher(b, rng, r, doorCells.get(r));
+    furnishers.set(r, f);
     furnishRoom(f, r, rng, density);
     b.note({ x: r.x + 0.6, y: r.y + 0.6 }, ROLE_NAMES[r.role], { number: r.index, text: roomNoteText(noteRng, r.role, usedTexts) });
   }
@@ -293,6 +295,35 @@ export function generateDungeon(opts: DungeonOptions): MapDoc {
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (corridor.get(x, y, false) && !exitCells.has(`${x},${y}`)) corridorCells.push([x, y]);
   for (const [x, y] of shuffle(rng, corridorCells).slice(0, Math.round(corridorCells.length * 0.05 * density))) {
     b.object(pick(rng, ['cailloux', 'fissures', 'champignons', 'dalle-fissuree']), { x: x + 0.5, y: y + 0.5 }, { rotation: Math.round(rng() * 360), scale: 0.6, floor: true });
+  }
+
+  // ── 9. Pièges et cachettes (tirage à part : le reste du donjon ne bouge pas) ──
+  const trapRng = makeRng(`donjon-pieges:${opts.seed}`);
+  const wanted = Math.min(5, Math.max(1, Math.round((corridorCells.length / 45) * density)));
+  const trapCells: [number, number][] = [];
+  for (const c of shuffle(trapRng, corridorCells)) {
+    if (trapCells.length >= wanted) break;
+    if (trapCells.some(([x, y]) => Math.abs(x - c[0]) + Math.abs(y - c[1]) < 6)) continue;
+    trapCells.push(c);
+  }
+  for (const [x, y] of trapCells) b.trap({ x, y, w: 1, h: 1 }, pick(trapRng, ['pit', 'darts', 'blade', 'net', 'plate'] as const));
+  const vault = kept.find((r) => r.role === 'tresor');
+  if (vault) {
+    const f = furnishers.get(vault)!;
+    const free: [number, number][] = [];
+    for (let y = vault.y + 1; y < vault.y + vault.h - 1; y++) for (let x = vault.x + 1; x < vault.x + vault.w - 1; x++) if (f.isFree(x, y)) free.push([x, y]);
+    const cells = shuffle(trapRng, free);
+    // un glyphe garde la salle du trésor…
+    if (cells.length) {
+      const [x, y] = cells.shift()!;
+      b.trap({ x, y, w: 1, h: 1 }, 'rune');
+    }
+    // … et un coffre caché attend qui fouillera
+    if (cells.length) {
+      const [x, y] = cells.shift()!;
+      f.markTaken(x, y);
+      b.object('coffre', { x: x + 0.5, y: y + 0.5 }, { rotation: pick(trapRng, [0, 90, 180, 270]) }).hidden = true;
+    }
   }
   return doc;
 }

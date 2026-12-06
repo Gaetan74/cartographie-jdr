@@ -1,5 +1,6 @@
 import { normalizeNote } from './notes';
 import { normalizeRoof } from './roofs';
+import { normalizeTrap } from './traps';
 import { DOC_VERSION, type GridSettings, type Layer, type LayerKind, type Level, type MapDecor, type MapDoc, type MapTarget } from './types';
 
 let counter = 0;
@@ -18,6 +19,7 @@ export const DEFAULT_LAYERS: { kind: LayerKind; name: string; playerVisible: boo
   { kind: 'walls', name: 'Murs et portes', playerVisible: true },
   { kind: 'roofs', name: 'Toits', playerVisible: true },
   { kind: 'labels', name: 'Textes', playerVisible: true },
+  { kind: 'traps', name: 'Pièges', playerVisible: false },
   { kind: 'notes', name: 'Notes MJ', playerVisible: false },
 ];
 
@@ -43,6 +45,7 @@ export function createLevel(name = 'Rez-de-chaussée'): Level {
     objects: [],
     lights: [],
     roofs: [],
+    traps: [],
     notes: [],
     ambientLight: 1,
   };
@@ -103,6 +106,12 @@ export function normalizeDoc(raw: unknown): MapDoc {
       const at = layers.findIndex((l) => l.kind === 'labels' || l.kind === 'notes');
       layers = at < 0 ? [...layers, roofs] : [...layers.slice(0, at), roofs, ...layers.slice(at)];
     }
+    // cartes d'avant les pièges : calque « Pièges » juste sous les notes
+    if (!layers.some((l) => l.kind === 'traps')) {
+      const traps = base.layers.find((l) => l.kind === 'traps')!;
+      const at = layers.findIndex((l) => l.kind === 'notes');
+      layers = at < 0 ? [...layers, traps] : [...layers.slice(0, at), traps, ...layers.slice(at)];
+    }
     return {
       ...base,
       ...lv,
@@ -116,6 +125,7 @@ export function normalizeDoc(raw: unknown): MapDoc {
       objects: lv.objects ?? [],
       lights: lv.lights ?? [],
       roofs: (lv.roofs ?? []).map(normalizeRoof),
+      traps: (lv.traps ?? []).map(normalizeTrap),
       notes: (lv.notes ?? []).map(normalizeNote),
     };
   });

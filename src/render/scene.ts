@@ -13,6 +13,7 @@ import { buildLabel, labelFontsReady } from './labelDecor';
 import { drawTerrainRegion, terrainDiff, type CellRect } from './terrainCompose';
 import { buildDecor } from './mapDecor';
 import { collectLights, layerShown } from '../model/lights';
+import { objectShown, trapKind, trapsShown } from '../model/traps';
 import { colorNumber, lightmapCanvas } from './lighting';
 
 /** Unités du monde Pixi par case */
@@ -137,10 +138,12 @@ export class MapScene {
   private nodes = new Map<string, LayerNode>();
   /** Repères des notes, au-dessus de tout le reste */
   private notesRoot = new Container({ label: 'notes' });
+  /** Zones des pièges et repères des objets cachés */
+  private trapsRoot = new Container({ label: 'pièges' });
   /** Halos des lumières (posées et objets lumineux) et voile de nuit */
   private lightsRoot = new Container({ label: 'lumières' });
   private last: Partial<{
-    terrain: unknown; walls: unknown; roofs: unknown; showRoofs: boolean; roofPpc: number; cliffs: unknown; paths: unknown; labels: unknown; openings: unknown; objects: unknown; lights: unknown; notes: unknown;
+    terrain: unknown; walls: unknown; roofs: unknown; traps: unknown; showRoofs: boolean; roofPpc: number; cliffs: unknown; paths: unknown; labels: unknown; openings: unknown; objects: unknown; lights: unknown; notes: unknown;
     layers: unknown; decor: unknown; mode: string; night: boolean; ambient: number; notesMode: string; w: number; h: number; showGrid: boolean; gridWidth: number; gridKey: string; markers: boolean; ambiance: boolean;
   }> = {};
   private destroyed = false;
@@ -174,7 +177,9 @@ export class MapScene {
     if (L.paths !== level.paths || L.layers !== level.layers) this.drawPaths(level);
     if (L.cliffs !== level.cliffs || L.layers !== level.layers) this.drawCliffs(level);
     if (L.labels !== level.labels || L.layers !== level.layers) this.drawLabels(level);
-    if (L.objects !== level.objects || L.layers !== level.layers) this.syncObjects(level, opts);
+    if (L.objects !== level.objects || L.layers !== level.layers || modeChanged || L.markers !== opts.editorMarkers) this.syncObjects(level, opts);
+    if (L.traps !== level.traps || L.objects !== level.objects || L.layers !== level.layers || modeChanged || L.markers !== opts.editorMarkers)
+      this.drawTraps(level, opts);
     const showRoofs = opts.roofs !== false;
     const roofPpc = opts.roofPpc ?? opts.terrainPpc;
     if (L.roofs !== level.roofs || L.layers !== level.layers || L.roofPpc !== roofPpc) this.syncRoofs(level, roofPpc);
@@ -198,7 +203,7 @@ export class MapScene {
     if (sizeChanged || L.decor !== doc.decor || (doc.decor?.legend && L.objects !== level.objects) || L.layers !== level.layers) this.drawDecor(doc, level, opts);
 
     Object.assign(L, {
-      terrain: level.terrain, walls: level.walls, roofs: level.roofs, showRoofs, roofPpc, cliffs: level.cliffs, paths: level.paths, labels: level.labels, openings: level.openings, objects: level.objects,
+      terrain: level.terrain, walls: level.walls, roofs: level.roofs, traps: level.traps, showRoofs, roofPpc, cliffs: level.cliffs, paths: level.paths, labels: level.labels, openings: level.openings, objects: level.objects,
       lights: level.lights, notes: level.notes, layers: level.layers, decor: doc.decor, mode: opts.mode, notesMode: opts.notes ?? 'full',
       w: doc.width, h: doc.height, showGrid: opts.showGrid, gridWidth: opts.gridWidth, gridKey: gridKey(doc), markers: opts.editorMarkers,
       ambiance: opts.ambiance, night, ambient: level.ambientLight,
@@ -237,6 +242,7 @@ export class MapScene {
     if (this.ambiance) this.root.addChild(this.ambiance);
     this.root.addChild(this.lightsRoot);
     if (this.decor) this.root.addChild(this.decor);
+    this.root.addChild(this.trapsRoot);
     this.root.addChild(this.grid);
     this.root.addChild(this.notesRoot);
   }
@@ -484,7 +490,9 @@ export class MapScene {
       tex ??= Texture.WHITE;
       sprite.texture = tex;
       sprite.tint = tex === Texture.WHITE ? 0xcc4444 : 0xffffff;
-      sprite.alpha = tex === Texture.WHITE ? 0.4 : 1;
+      // objet caché : invisible des joueurs, en transparence pour le MJ dans l'éditeur
+      sprite.visible = objectShown(obj, opts.mode);
+      sprite.alpha = tex === Texture.WHITE ? 0.4 : obj.hidden && opts.editorMarkers ? 0.6 : 1;
       sprite.position.set(obj.position.x * CELL, obj.position.y * CELL);
       sprite.rotation = (obj.rotation * Math.PI) / 180;
       const sx = ((fw * CELL) / tex.width) * obj.scale;
@@ -563,7 +571,7 @@ export class MapScene {
     root.removeChildren().forEach((c) => c.destroy({ children: true, texture: c.label === 'nuit', textureSource: c.label === 'nuit' }));
     // sous un toit affiché, une lumière ne se voit pas (ni halo ni éclairage de nuit)
     const covering = opts.roofs !== false ? roofsShown(level, opts.mode) : [];
-    const spots = collectLights(level, opts.getAsset, (id) => layerShown(level.layers, id, opts.mode)).filter((l) => !underRoof(covering, l.position));
+    const spots = collectLights(level, opts.getAsset, (id) => layerShown(level.layers, id, opts.mode), opts.mode).filter((l) => !underRoof(covering, l.position));
     const night = !!opts.night && level.ambientLight < 0.999;
     if (night) {
       // voile de nuit : la carte de lumière, en mode produit
@@ -602,6 +610,79 @@ export class MapScene {
         root.addChild(m);
       }
     }
+  }
+
+  /**
+   * Pièges (zones hachurées) et repères des objets cachés. Vue joueur :
+   * seulement les pièges découverts, sans les objets cachés.
+   */
+  private drawTraps(level: Level, opts: SceneOptions) {
+    const root = this.trapsRoot;
+    root.removeChildren().forEach((c) => c.destroy({ children: true }));
+    for (const t of trapsShown(level, opts.mode)) {
+      const c = new Container({ label: `piège:${t.id}` });
+      c.position.set(t.x * CELL, t.y * CELL);
+      const w = t.w * CELL;
+      const h = t.h * CELL;
+      const color = t.revealed ? 0xc98a1b : 0xb3261e;
+      const g = new Graphics();
+      g.rect(0, 0, w, h).fill({ color, alpha: 0.16 });
+      // hachures à 45°
+      const step = 22;
+      for (let d = step; d < w + h; d += step) {
+        const x0 = Math.max(0, d - h);
+        const y0 = Math.min(d, h);
+        const x1 = Math.min(d, w);
+        const y1 = Math.max(0, d - w);
+        g.moveTo(x0, y0).lineTo(x1, y1);
+      }
+      g.stroke({ width: 2.5, color, alpha: 0.45 });
+      dashedRect(g, 0, 0, w, h, color);
+      // médaillon au centre : triangle d'alerte et signe du type de piège
+      const r = Math.min(30, Math.min(w, h) * 0.32);
+      const cx = w / 2;
+      const cy = h / 2;
+      g.poly([cx, cy - r * 1.1, cx + r, cy + r * 0.75, cx - r, cy + r * 0.75], true).fill(color).stroke({ width: 3, color: 0xf6eedc, join: 'round' });
+      c.addChild(g);
+      const glyph = new Text({ text: trapKind(t.kind).glyph, style: { fontFamily: 'DejaVu Sans, Segoe UI Symbol, sans-serif', fontSize: Math.round(r * 0.95), fontWeight: 'bold', fill: 0xffffff } });
+      glyph.anchor.set(0.5);
+      glyph.position.set(cx, cy + r * 0.18);
+      c.addChild(glyph);
+      if (opts.mode === 'gm' && (opts.notes ?? 'full') !== 'none') {
+        const name = t.name.trim() || trapKind(t.kind).label;
+        const label = new Text({
+          text: name.length > 32 ? name.slice(0, 30) + '…' : name,
+          style: { fontFamily: 'Inter, sans-serif', fontSize: 20, fontWeight: '600', fill: 0xffffff },
+        });
+        label.anchor.set(0.5, 0);
+        label.position.set(cx, h + 6);
+        const bg = new Graphics();
+        bg.roundRect(cx - label.width / 2 - 8, h + 2, label.width + 16, label.height + 8, 6).fill({ color, alpha: 0.9 });
+        c.addChild(bg, label);
+      }
+      root.addChild(c);
+    }
+    if (opts.mode !== 'gm') return;
+    // objets cachés : contour pointillé violet et œil barré
+    const marks = new Graphics();
+    for (const o of level.objects) {
+      if (!o.hidden || !layerShown(level.layers, o.layerId, 'gm')) continue;
+      const a = opts.getAsset(o.assetId);
+      const ow = (a?.footprint.w ?? 1) * o.scale * CELL;
+      const oh = (a?.footprint.h ?? 1) * o.scale * CELL;
+      const box = new Graphics();
+      box.position.set(o.position.x * CELL, o.position.y * CELL);
+      box.rotation = (o.rotation * Math.PI) / 180;
+      dashedRect(box, -ow / 2 - 4, -oh / 2 - 4, ow + 8, oh + 8, 0x7a4fc9);
+      root.addChild(box);
+      const bx = o.position.x * CELL + ow * 0.42;
+      const by = o.position.y * CELL - oh * 0.42;
+      marks.circle(bx, by, 15).fill(0x7a4fc9).stroke({ width: 3, color: 0xf6eedc });
+      marks.ellipse(bx, by, 9, 5.5).stroke({ width: 2.2, color: 0xffffff });
+      marks.circle(bx, by, 2.4).fill(0xffffff);
+      marks.moveTo(bx - 9, by + 8).lineTo(bx + 9, by - 8).stroke({ width: 2.6, color: 0xffffff });
+    }
+    root.addChild(marks);
   }
 
   private drawNotes(level: Level, mode: 'gm' | 'player', how: 'full' | 'markers' | 'none') {

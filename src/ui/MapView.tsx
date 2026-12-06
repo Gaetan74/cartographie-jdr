@@ -26,6 +26,7 @@ const HINTS: Record<string, [string, string]> = {
   object: ['Objets', 'Clique pour poser l\'objet choisi · R tourner · F miroir · Maj = sans aimant'],
   light: ['Lumières', 'Clique pour poser une source de lumière'],
   roof: ['Toits', 'Clique dans un bâtiment pour le couvrir · glisse pour un toit rectangulaire · décoche « Toits » en bas pour voir l\'intérieur'],
+  trap: ['Pièges', 'Clique sur une case pour y poser un piège · glisse pour une zone plus grande · caché aux joueurs tant qu\'il n\'est pas découvert'],
   note: ['Notes MJ', 'Clique pour poser un repère numéroté · sur un objet ou un nom de lieu, la note le suit · cachée aux joueurs'],
   pan: ['Main', 'Glisse pour déplacer la vue · molette pour zoomer'],
 };

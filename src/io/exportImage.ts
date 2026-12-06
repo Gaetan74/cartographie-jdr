@@ -140,7 +140,7 @@ export async function exportLevelImage(
 
   if (opts.night && level.ambientLight < 0.999) {
     const covering = opts.roofs ? roofsShown(level, opts.mode) : [];
-    const spots = collectLights(level, getAsset, (id) => layerShown(level.layers, id, opts.mode)).filter((l) => !underRoof(covering, l.position));
+    const spots = collectLights(level, getAsset, (id) => layerShown(level.layers, id, opts.mode), opts.mode).filter((l) => !underRoof(covering, l.position));
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
     ctx.globalCompositeOperation = 'multiply';
