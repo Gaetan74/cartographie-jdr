@@ -32,7 +32,7 @@ type ImgOpts = Omit<ImageExportOptions, 'grid' | 'mode' | 'notes'>;
 
 /** Universal VTT : un seul fichier JSON avec l'image en base64 */
 export async function exportDd2vtt(renderer: Renderer, doc: MapDoc, level: Level, opts: ImgOpts) {
-  const image = await exportLevelImage(renderer, doc, level, { ...opts, format: 'png', grid: false, mode: 'player' });
+  const image = await exportLevelImage(renderer, doc, level, { ...opts, format: 'png', grid: false, mode: 'player', night: false });
   const data = collectVttData(level, getAsset, { mode: 'player' });
   const json = buildDd2vtt(doc, data, { ppc: opts.ppc, imageBase64: await blobToBase64(image), ambientLight: level.ambientLight });
   return {
@@ -85,7 +85,7 @@ ${hexNote}`;
 
 /** Scène Foundry : archive ZIP avec l'image, le JSON de scène et un mode d'emploi */
 export async function exportFoundry(renderer: Renderer, doc: MapDoc, level: Level, opts: ImgOpts & { withNotes?: boolean }) {
-  const image = await exportLevelImage(renderer, doc, level, { ...opts, grid: false, mode: 'player' });
+  const image = await exportLevelImage(renderer, doc, level, { ...opts, grid: false, mode: 'player', night: false });
   const base = slug(doc.name);
   const imagePath = `${FOUNDRY_FOLDER}/${base}.${opts.format}`;
   const data = collectVttData(level, getAsset, { mode: 'player' });

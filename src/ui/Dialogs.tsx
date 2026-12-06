@@ -350,7 +350,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
   const doc = useEditor((s) => s.doc);
   const level = useEditor(currentLevel);
   const [preset, setPreset] = useState<ExportPreset>('eryndral');
-  const [opts, setOpts] = useState<ImageExportOptions>({ ppc: 100, format: 'png', quality: 0.92, grid: false, mode: 'player', ambiance: useEditor.getState().ambiance, notes: false });
+  const [opts, setOpts] = useState<ImageExportOptions>({ ppc: 100, format: 'png', quality: 0.92, grid: false, mode: 'player', ambiance: useEditor.getState().ambiance, notes: false, night: false });
   const [foundryNotes, setFoundryNotes] = useState(true);
   const noteCount = level.notes.length;
   const playerNoteCount = level.notes.filter((n) => n.playerVisible).length;
@@ -464,6 +464,12 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
         <label className="field">
           <span>Notes MJ ({noteCount}) : journal et épingles (macro fournie)</span>
           <input type="checkbox" aria-label="Notes MJ dans la scène Foundry" checked={foundryNotes} onChange={(e) => setFoundryNotes(e.target.checked)} />
+        </label>
+      )}
+      {preset !== 'foundry' && preset !== 'dd2vtt' && level.ambientLight < 0.999 && (
+        <label className="field">
+          <span>Nuit : assombrir selon la lumière ambiante ({Math.round(level.ambientLight * 100)} %), éclairée par les lumières</span>
+          <input type="checkbox" aria-label="Image de nuit" checked={!!opts.night} onChange={(e) => set({ night: e.target.checked })} />
         </label>
       )}
       <label className="field">

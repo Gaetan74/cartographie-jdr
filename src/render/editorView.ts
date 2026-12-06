@@ -149,6 +149,7 @@ export class EditorView {
       gridWidth: Math.max(1, Math.round(pixel * 100) / 100),
       editorMarkers: true,
       ambiance: s.ambiance,
+      night: s.nightPreview,
       terrainPpc: EDITOR_TERRAIN_PPC,
       getAsset,
     });

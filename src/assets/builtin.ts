@@ -24,6 +24,19 @@ const DEFS = `
 <radialGradient id="leafD" cx="0.38" cy="0.35" r="0.7"><stop offset="0" stop-color="#8db04f"/><stop offset="1" stop-color="#3f6128"/></radialGradient>
 <radialGradient id="fire" cx="0.5" cy="0.6" r="0.6"><stop offset="0" stop-color="#fff3b0"/><stop offset="0.45" stop-color="#f8b13d"/><stop offset="1" stop-color="#d9531e"/></radialGradient>
 <radialGradient id="water" cx="0.4" cy="0.35" r="0.75"><stop offset="0" stop-color="#6d9fc0"/><stop offset="1" stop-color="#22405a"/></radialGradient>
+<linearGradient id="iron" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6d6873"/><stop offset="1" stop-color="#2f2c33"/></linearGradient>
+<linearGradient id="brass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f1d58a"/><stop offset="1" stop-color="#a5772c"/></linearGradient>
+<radialGradient id="paper" cx="0.4" cy="0.38" r="0.7"><stop offset="0" stop-color="#ffd59a"/><stop offset="0.5" stop-color="#ee7a4e"/><stop offset="1" stop-color="#b23a2a"/></radialGradient>
+<radialGradient id="paperY" cx="0.4" cy="0.38" r="0.7"><stop offset="0" stop-color="#fff2b8"/><stop offset="0.55" stop-color="#f2c14c"/><stop offset="1" stop-color="#c0862a"/></radialGradient>
+<radialGradient id="paperB" cx="0.4" cy="0.38" r="0.7"><stop offset="0" stop-color="#e6f6ff"/><stop offset="0.55" stop-color="#7fb7d9"/><stop offset="1" stop-color="#3d6f99"/></radialGradient>
+<linearGradient id="crystal" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e8fdff"/><stop offset="0.5" stop-color="#6cc6ee"/><stop offset="1" stop-color="#2a6aa8"/></linearGradient>
+<radialGradient id="orb" cx="0.4" cy="0.38" r="0.7"><stop offset="0" stop-color="#ffffff"/><stop offset="0.35" stop-color="#d9bcff"/><stop offset="1" stop-color="#6a3fb5"/></radialGradient>
+<radialGradient id="mush" cx="0.4" cy="0.38" r="0.7"><stop offset="0" stop-color="#e2fff2"/><stop offset="0.5" stop-color="#6fe3c0"/><stop offset="1" stop-color="#2a8f83"/></radialGradient>
+<radialGradient id="haloY"><stop offset="0" stop-color="#ffd977" stop-opacity="0.55"/><stop offset="0.5" stop-color="#ffc35a" stop-opacity="0.22"/><stop offset="1" stop-color="#ffb347" stop-opacity="0"/></radialGradient>
+<radialGradient id="haloR"><stop offset="0" stop-color="#ffb27a" stop-opacity="0.55"/><stop offset="0.5" stop-color="#ff8a5c" stop-opacity="0.22"/><stop offset="1" stop-color="#ff6a4a" stop-opacity="0"/></radialGradient>
+<radialGradient id="haloB"><stop offset="0" stop-color="#bff0ff" stop-opacity="0.6"/><stop offset="0.5" stop-color="#7fd8ff" stop-opacity="0.25"/><stop offset="1" stop-color="#4fb3e8" stop-opacity="0"/></radialGradient>
+<radialGradient id="haloV"><stop offset="0" stop-color="#e6d4ff" stop-opacity="0.6"/><stop offset="0.5" stop-color="#c69bff" stop-opacity="0.25"/><stop offset="1" stop-color="#9a6aff" stop-opacity="0"/></radialGradient>
+<radialGradient id="haloG"><stop offset="0" stop-color="#c8ffe8" stop-opacity="0.6"/><stop offset="0.5" stop-color="#7dffc8" stop-opacity="0.25"/><stop offset="1" stop-color="#3fdca8" stop-opacity="0"/></radialGradient>
 <filter id="f" x="-20%" y="-20%" width="140%" height="140%">
 <feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="2" seed="3" result="n"/>
 <feDisplacementMap in="SourceGraphic" in2="n" scale="2.5" xChannelSelector="R" yChannelSelector="G" result="d"/>
@@ -89,6 +102,31 @@ const plate = (x: number, y: number, r = 9) =>
 /** Bougie allumée */
 const candle = (x: number, y: number) =>
   `<circle cx="${x}" cy="${y}" r="9" fill="#f6c45a" fill-opacity="0.35" stroke="none"/><circle cx="${x}" cy="${y}" r="4.5" fill="#f3ead2" stroke-width="2"/><circle cx="${x}" cy="${y}" r="1.8" fill="#f8a531" stroke="none"/>`;
+
+// ─── Objets lumineux ───
+/** Halo de lumière doux, peint sous l'objet */
+const halo = (x: number, y: number, r: number, id = 'haloY') => `<circle cx="${x}" cy="${y}" r="${r}" fill="url(#${id})" stroke="none"/>`;
+/** Octogone (verre de réverbère, socle…) */
+function oct(cx: number, cy: number, r: number, fill: string, sw: number): string {
+  const pts = Array.from({ length: 8 }, (_, i) => {
+    const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
+    return `${(cx + Math.cos(a) * r).toFixed(1)},${(cy + Math.sin(a) * r).toFixed(1)}`;
+  }).join(' ');
+  return `<polygon points="${pts}" fill="${fill}" stroke-width="${sw}"/>`;
+}
+/** Tête de lanterne vue de dessus : verre allumé et toit de fer */
+const lampHead = (x: number, y: number, r: number) =>
+  `${oct(x, y, r, 'url(#fire)', 3)}${oct(x, y, r * 0.62, 'url(#iron)', 2.5)}<circle cx="${x}" cy="${y}" r="${(r * 0.22).toFixed(1)}" fill="url(#brass)" stroke-width="1.5"/>`;
+/** Petite flamme en goutte */
+const flame = (x: number, y: number, s: number) =>
+  `<path d="M${x} ${y - s} C${x + s * 0.8} ${y - s * 0.2} ${x + s * 0.6} ${y + s * 0.7} ${x} ${y + s * 0.7} C${x - s * 0.6} ${y + s * 0.7} ${x - s * 0.8} ${y - s * 0.2} ${x} ${y - s} Z" fill="url(#fire)" stroke="#a8431a" stroke-width="1.6"/><circle cx="${x}" cy="${y + s * 0.25}" r="${(s * 0.28).toFixed(1)}" fill="#fff3b0" stroke="none"/>`;
+/** Lanterne de papier ronde (guirlandes) */
+const paperLantern = (x: number, y: number, r: number, grad: string) =>
+  `<path d="M${x} ${y - r - 8} V${y - r}" stroke-width="2"/><circle cx="${x}" cy="${y}" r="${r}" fill="url(#${grad})" stroke-width="2.8"/><path d="M${x} ${y - r} C${x - r * 0.5} ${y - r * 0.4} ${x - r * 0.5} ${y + r * 0.4} ${x} ${y + r} M${x} ${y - r} C${x + r * 0.5} ${y - r * 0.4} ${x + r * 0.5} ${y + r * 0.4} ${x} ${y + r}" fill="none" stroke-width="1.3" stroke-opacity="0.8"/><circle cx="${x - r * 0.3}" cy="${y - r * 0.3}" r="${(r * 0.32).toFixed(1)}" fill="#fff3c4" fill-opacity="0.6" stroke="none"/>`;
+/** Prisme de cristal vu de dessus, à facettes */
+function crystal(x: number, y: number, angleDeg: number, len: number, w: number): string {
+  return `<g transform="translate(${x} ${y}) rotate(${angleDeg})"><path d="M0 ${-w} L${len * 0.75} ${-w * 0.8} L${len} 0 L${len * 0.75} ${w * 0.8} L0 ${w} Z" fill="url(#crystal)" stroke="#1d4a74" stroke-width="2.5"/><path d="M0 0 L${len} 0 M${len * 0.75} ${-w * 0.8} L${len * 0.6} 0 L${len * 0.75} ${w * 0.8}" fill="none" stroke="#e9fbff" stroke-width="1.3" stroke-opacity="0.85"/></g>`;
+}
 
 /** Planches d'un plateau rectangulaire */
 function planks(x: number, y: number, w: number, h: number, n: number, vertical: boolean, seed: number): string {
@@ -1677,6 +1715,158 @@ ${Array.from({ length: 9 }, (_, i) => {
     body: `<circle cx="50" cy="50" r="30" fill="none" stroke="url(#metal)" stroke-width="6"/><circle cx="50" cy="50" r="30" fill="none" stroke-width="1.5"/>
 <path d="M50 20 V80 M20 50 H80" stroke="url(#metal)" stroke-width="4"/>
 ${candle(50, 20)}${candle(50, 80)}${candle(20, 50)}${candle(80, 50)}${candle(50, 50)}`,
+  },
+  // ─── Éclairage des rues et des maisons ───
+  {
+    id: 'lampadaire', name: 'Réverbère', category: 'lumieres', tags: ['lampadaire', 'réverbère', 'rue', 'ville', 'lumière', 'lampe'], w: 1, h: 1,
+    body: `${halo(50, 50, 48)}
+${oct(50, 50, 25, 'url(#fire)', 3.5)}
+${[0, 1, 2, 3, 4, 5, 6, 7].map((i) => { const a = (i / 8) * Math.PI * 2 + Math.PI / 8; return `<path d="M${(50 + Math.cos(a) * 15).toFixed(1)} ${(50 + Math.sin(a) * 15).toFixed(1)} L${(50 + Math.cos(a) * 25).toFixed(1)} ${(50 + Math.sin(a) * 25).toFixed(1)}" stroke-width="2.5"/>`; }).join('')}
+${oct(50, 50, 16, 'url(#iron)', 3)}
+${[0, 1, 2, 3].map((i) => { const a = (i / 4) * Math.PI * 2 + Math.PI / 8; return `<path d="M50 50 L${(50 + Math.cos(a) * 16).toFixed(1)} ${(50 + Math.sin(a) * 16).toFixed(1)}" stroke-width="1.5"/>`; }).join('')}
+<circle cx="50" cy="50" r="5" fill="url(#brass)" stroke-width="2"/>${shine('M38 42 L46 36', '#ffffff', 0.5)}`,
+  },
+  {
+    id: 'lampadaire-double', name: 'Réverbère double', category: 'lumieres', tags: ['lampadaire', 'réverbère', 'rue', 'place', 'ville', 'lumière'], w: 1, h: 1,
+    body: `${halo(20, 50, 30)}${halo(80, 50, 30)}
+<path d="M20 50 H80" stroke="url(#iron)" stroke-width="8"/><path d="M20 46 H80 M20 54 H80" stroke-width="1.6"/>
+<path d="M34 50 q8 -12 16 0 q8 12 16 0" fill="none" stroke-width="2"/>
+<circle cx="50" cy="50" r="9" fill="url(#iron)" stroke-width="3"/><circle cx="50" cy="50" r="3.5" fill="url(#brass)" stroke-width="1.5"/>
+${lampHead(20, 50, 15)}${lampHead(80, 50, 15)}`,
+  },
+  {
+    id: 'lampadaire-fer', name: 'Lanterne à potence', category: 'lumieres', tags: ['lampadaire', 'potence', 'fer forgé', 'rue', 'ville', 'lumière', 'lanterne'], w: 1, h: 1,
+    body: `${halo(50, 50, 44)}
+<circle cx="18" cy="82" r="11" fill="url(#stone)" stroke-width="3"/><circle cx="18" cy="82" r="6" fill="url(#iron)" stroke-width="2.5"/>
+<path d="M18 82 C18 54 30 40 50 40" fill="none" stroke="url(#iron)" stroke-width="6"/><path d="M18 82 C18 54 30 40 50 40" fill="none" stroke-width="1.6"/>
+<path d="M24 64 c8 -2 12 -10 6 -14 c-5 -3 -9 3 -5 6" fill="none" stroke-width="2.5"/>
+<path d="M50 40 V44" stroke-width="3"/>
+<rect x="36" y="44" width="28" height="28" rx="4" fill="url(#fire)" stroke-width="3.5" transform="rotate(45 50 58)"/>
+<path d="M50 44 V72 M36 58 H64" stroke-width="2" transform="rotate(45 50 58)"/>
+<circle cx="50" cy="58" r="7" fill="url(#iron)" stroke-width="2.5"/>`,
+  },
+  {
+    id: 'applique', name: 'Applique murale', category: 'lumieres', tags: ['applique', 'mur', 'maison', 'intérieur', 'lumière', 'lampe', 'lanterne'], w: 1, h: 1,
+    body: `<path d="M8 60 A44 44 0 0 1 92 60 Z" fill="url(#haloY)" stroke="none"/>${halo(50, 60, 34)}
+<rect x="34" y="4" width="32" height="10" rx="3" fill="url(#iron)" stroke-width="3"/>
+<path d="M50 14 V36" stroke="url(#iron)" stroke-width="5"/><path d="M50 14 V36" stroke-width="1.4"/>
+<path d="M50 20 c-10 0 -12 10 -4 12" fill="none" stroke-width="2"/>
+${lampHead(50, 52, 15)}`,
+  },
+  {
+    id: 'enseigne-lumineuse', name: 'Enseigne éclairée', category: 'lumieres', tags: ['enseigne', 'auberge', 'boutique', 'rue', 'ville', 'lumière', 'lanterne'], w: 1, h: 1,
+    body: `${halo(78, 72, 30)}
+<path d="M6 16 H92" stroke="url(#iron)" stroke-width="6"/><path d="M6 16 H92" stroke-width="1.5"/>
+<path d="M12 16 c0 10 10 12 14 6" fill="none" stroke-width="2.5"/><rect x="2" y="9" width="8" height="14" rx="2" fill="url(#iron)" stroke-width="2.5"/>
+<path d="M22 16 V28 M54 16 V28" stroke-width="2"/>
+<path d="M16 28 H60 L62 66 Q38 74 14 66 Z" fill="url(#wood)" stroke-width="3.5"/>${grain(18, 30, 42, 34, 913)}
+<g transform="translate(38 48)"><rect x="-9" y="-10" width="16" height="20" rx="3" fill="url(#brass)" stroke-width="2.5"/><path d="M7 -5 h5 v10 h-5" fill="none" stroke-width="2.5"/><path d="M-9 -6 H7" stroke="#fff3dc" stroke-width="3"/></g>
+<path d="M78 16 V60" stroke-width="2"/>
+${lampHead(78, 72, 12)}`,
+  },
+  {
+    id: 'lanterne-papier', name: 'Lanterne de papier', category: 'lumieres', tags: ['lanterne', 'papier', 'fête', 'marché', 'jardin', 'lumière'], w: 1, h: 1,
+    body: `${halo(50, 50, 44, 'haloR')}
+<circle cx="50" cy="50" r="27" fill="url(#paper)" stroke-width="3.5"/>
+<path d="M50 23 C38 34 38 66 50 77 M50 23 C62 34 62 66 50 77 M50 23 C28 36 28 64 50 77 M50 23 C72 36 72 64 50 77" fill="none" stroke-width="1.6" stroke-opacity="0.8"/>
+<circle cx="44" cy="44" r="10" fill="#ffe7a8" fill-opacity="0.55" stroke="none"/>
+<circle cx="50" cy="50" r="8" fill="url(#iron)" stroke-width="2.5"/><path d="M50 58 V92" stroke="#e0b040" stroke-width="2.5"/><path d="M46 88 h8 l-2 8 h-4 z" fill="#d84a32" stroke-width="1.5"/>`,
+  },
+  {
+    id: 'guirlande', name: 'Guirlande de lanternes', category: 'lumieres', tags: ['guirlande', 'lanterne', 'fête', 'festival', 'rue', 'place', 'lumière'], w: 3, h: 1,
+    body: `${halo(50, 56, 34)}${halo(150, 52, 34)}${halo(250, 56, 34)}
+<circle cx="8" cy="50" r="7" fill="url(#woodD)" stroke-width="3"/><circle cx="292" cy="50" r="7" fill="url(#woodD)" stroke-width="3"/>
+<path d="M8 50 Q55 68 100 52 Q150 38 200 52 Q245 68 292 50" fill="none" stroke-width="2.2"/>
+${[[30, 57, '#f2c94c'], [76, 60, '#7fb7d9'], [124, 46, '#e46b5a'], [176, 46, '#8fc27a'], [224, 60, '#f2c94c'], [270, 57, '#c493d6']].map(([x, y, c]) => `<circle cx="${x}" cy="${y}" r="4.5" fill="${c}" stroke-width="1.6"/><circle cx="${Number(x) - 1.5}" cy="${Number(y) - 1.5}" r="1.6" fill="#fffbe6" stroke="none"/>`).join('')}
+${paperLantern(50, 62, 14, 'paper')}${paperLantern(150, 48, 15, 'paperY')}${paperLantern(250, 62, 14, 'paperB')}`,
+  },
+  {
+    id: 'bougie', name: 'Bougie', category: 'lumieres', tags: ['bougie', 'maison', 'intérieur', 'table', 'lumière'], w: 1, h: 1,
+    body: `${halo(50, 50, 36)}
+<circle cx="50" cy="52" r="20" fill="url(#brass)" stroke-width="3"/><circle cx="50" cy="52" r="13" fill="none" stroke-width="1.5" stroke-opacity="0.7"/>
+<path d="M70 52 h8 a5 5 0 0 1 0 10 h-6" fill="none" stroke-width="3"/>
+<circle cx="50" cy="52" r="10" fill="url(#linen)" stroke-width="2.5"/><path d="M58 48 q4 6 -1 10" fill="#f3ead2" stroke-width="1.5"/>
+${flame(50, 50, 9)}`,
+  },
+  {
+    id: 'bougies', name: 'Groupe de bougies', category: 'lumieres', tags: ['bougie', 'autel', 'temple', 'rituel', 'maison', 'lumière'], w: 1, h: 1,
+    body: `${halo(50, 50, 46)}
+<path d="M18 56 C14 36 34 22 52 24 C74 22 88 40 82 58 C78 76 58 84 40 80 C24 78 20 68 18 56 Z" fill="#efe2c2" stroke-width="2.5"/>
+${[[34, 40, 9], [60, 36, 11], [70, 60, 8], [44, 64, 10], [26, 60, 6]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="url(#linen)" stroke-width="2.5"/><path d="M${x + r * 0.7} ${y - r * 0.3} q${r * 0.4} ${r * 0.6} -${r * 0.1} ${r}" fill="#f8f1de" stroke-width="1.2"/>${flame(x, y - 1, r * 0.75)}`).join('')}`,
+  },
+  {
+    id: 'candelabre', name: 'Candélabre', category: 'lumieres', tags: ['candélabre', 'bougie', 'manoir', 'château', 'temple', 'lumière'], w: 1, h: 1,
+    body: `${halo(50, 50, 46)}
+<circle cx="50" cy="50" r="12" fill="url(#brass)" stroke-width="3"/>
+${[0, 1, 2].map((i) => { const a = (i / 3) * Math.PI * 2 - Math.PI / 2; const x = 50 + Math.cos(a) * 30; const y = 50 + Math.sin(a) * 30; const cx = 50 + Math.cos(a + 0.5) * 20; const cy = 50 + Math.sin(a + 0.5) * 20; return `<path d="M50 50 Q${cx.toFixed(1)} ${cy.toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)}" fill="none" stroke="url(#brass)" stroke-width="6"/><path d="M50 50 Q${cx.toFixed(1)} ${cy.toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)}" fill="none" stroke-width="1.4"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="10" fill="url(#brass)" stroke-width="2.5"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="6" fill="url(#linen)" stroke-width="2"/>${flame(x, y - 1, 6)}`; }).join('')}
+<circle cx="50" cy="50" r="6" fill="url(#linen)" stroke-width="2"/>${flame(50, 49, 6)}`,
+  },
+  {
+    id: 'lampe-huile', name: 'Lampe à huile', category: 'lumieres', tags: ['lampe', 'huile', 'maison', 'table', 'intérieur', 'lumière'], w: 1, h: 1,
+    body: `${halo(70, 44, 34)}
+<path d="M18 54 C18 38 36 32 50 36 L70 42 C74 43 74 49 70 50 L50 58 C36 66 18 66 18 54 Z" fill="url(#brass)" stroke-width="3.5"/>
+<ellipse cx="38" cy="50" rx="8" ry="6" fill="#6b4a1f" stroke-width="2"/>
+<path d="M24 56 C10 60 10 44 22 44" fill="none" stroke-width="4"/>
+${shine('M26 44 C32 40 40 39 46 40', '#fff3dc', 0.7)}
+${flame(72, 44, 9)}`,
+  },
+  {
+    id: 'torchere', name: 'Torchère sur pied', category: 'lumieres', tags: ['torchère', 'torche', 'feu', 'temple', 'château', 'camp', 'lumière'], w: 1, h: 1,
+    body: `${halo(50, 50, 42)}
+${[0, 1, 2].map((i) => { const a = (i / 3) * Math.PI * 2 + Math.PI / 6; const x = 50 + Math.cos(a) * 38; const y = 50 + Math.sin(a) * 38; return `<path d="M50 50 L${x.toFixed(1)} ${y.toFixed(1)}" stroke="url(#iron)" stroke-width="6"/><path d="M50 50 L${x.toFixed(1)} ${y.toFixed(1)}" stroke-width="1.4"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4" fill="url(#iron)" stroke-width="2"/>`; }).join('')}
+<circle cx="50" cy="50" r="19" fill="url(#iron)" stroke-width="3.5"/>
+<circle cx="50" cy="50" r="13" fill="url(#fire)" stroke="#a8431a" stroke-width="2.5"/>
+${flame(50, 47, 13)}`,
+  },
+  {
+    id: 'vasque-feu', name: 'Vasque de feu', category: 'lumieres', tags: ['vasque', 'feu', 'brasero', 'temple', 'place', 'château', 'lumière'], w: 1, h: 1,
+    body: `${halo(50, 50, 48)}
+${oct(50, 50, 42, 'url(#stone)', 4.5)}
+${oct(50, 50, 33, 'url(#stoneD)', 3)}
+<circle cx="50" cy="50" r="26" fill="#3a3632" stroke-width="3"/>
+<circle cx="50" cy="50" r="22" fill="url(#fire)" stroke="#a8431a" stroke-width="2"/>
+${[[42, 46, 6], [58, 52, 5], [48, 60, 4]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#5a2a14" stroke-width="1.5"/>`).join('')}
+${flame(50, 46, 15)}`,
+  },
+  {
+    id: 'feu-joie', name: 'Feu de joie', category: 'lumieres', tags: ['feu', 'bûcher', 'fête', 'village', 'camp', 'lumière'], w: 2, h: 2,
+    body: `${halo(100, 100, 98)}
+<circle cx="100" cy="100" r="66" fill="#2e2620" fill-opacity="0.65" stroke="none"/>
+${Array.from({ length: 16 }, (_, i) => { const a = (i / 16) * Math.PI * 2; const r = 10 + (i % 3) * 2.5; return `<circle cx="${(100 + Math.cos(a) * 72).toFixed(1)}" cy="${(100 + Math.sin(a) * 72).toFixed(1)}" r="${r}" fill="url(#stone)" stroke-width="2.5"/>`; }).join('')}
+${Array.from({ length: 10 }, (_, i) => { const a = (i / 10) * Math.PI * 2 + 0.2; const x0 = 100 + Math.cos(a) * 60; const y0 = 100 + Math.sin(a) * 60; return `<path d="M${x0.toFixed(1)} ${y0.toFixed(1)} L100 100" stroke="url(#woodD)" stroke-width="13"/><path d="M${x0.toFixed(1)} ${y0.toFixed(1)} L100 100" stroke-width="1.6"/><circle cx="${x0.toFixed(1)}" cy="${y0.toFixed(1)}" r="6" fill="#d8a46b" stroke-width="2"/>`; }).join('')}
+<path d="M100 40 C118 58 138 62 134 84 C150 96 140 124 124 132 C116 152 84 152 76 132 C60 124 50 96 66 84 C62 62 82 58 100 40 Z" fill="url(#fire)" stroke="#a8431a" stroke-width="3.5"/>
+<path d="M100 70 C114 82 118 98 112 112 C104 124 96 124 88 112 C82 98 86 82 100 70 Z" fill="#fff3b0" stroke="none"/>
+${[[60, 50], [146, 58], [150, 140], [52, 146], [100, 30], [170, 100]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.5" fill="#ffcf5a" stroke="none"/>`).join('')}`,
+  },
+  {
+    id: 'lanterne-pierre', name: 'Lanterne de pierre', category: 'lumieres', tags: ['lanterne', 'pierre', 'jardin', 'temple', 'sanctuaire', 'lumière'], w: 1, h: 1,
+    body: `${halo(50, 50, 46)}
+<rect x="26" y="26" width="48" height="48" rx="3" fill="url(#fire)" stroke-width="3"/>
+<path d="M14 14 Q32 22 50 16 Q68 22 86 14 Q78 32 84 50 Q78 68 86 86 Q68 78 50 84 Q32 78 14 86 Q22 68 16 50 Q22 32 14 14 Z" fill="url(#stone)" stroke-width="3.5" transform="rotate(0)"/>
+<path d="M14 14 L50 50 L86 14 M14 86 L50 50 L86 86" fill="none" stroke-width="1.8" stroke-opacity="0.8"/>
+<path d="M22 50 h-10 M78 50 h10 M50 22 v-10 M50 78 v10" stroke="#ffd36a" stroke-width="5"/>
+<circle cx="50" cy="50" r="10" fill="url(#stoneD)" stroke-width="3"/><circle cx="50" cy="50" r="4" fill="url(#stone)" stroke-width="1.5"/>
+${shine('M20 20 Q34 26 48 22', '#ffffff', 0.45)}`,
+  },
+  {
+    id: 'cristal-lumineux', name: 'Cristaux lumineux', category: 'lumieres', tags: ['cristal', 'magie', 'grotte', 'donjon', 'lumière'], w: 1, h: 1,
+    body: `${halo(50, 50, 46, 'haloB')}
+<path d="M30 70 Q50 82 72 70 Q80 56 70 46 Q50 40 32 48 Q22 58 30 70 Z" fill="url(#stoneD)" stroke-width="3"/>
+${[[50, 54, -100, 34, 9], [50, 56, -40, 30, 8], [48, 58, -150, 26, 7], [52, 58, 20, 22, 6], [46, 60, 160, 18, 5]].map(([x, y, a, l, w]) => crystal(x, y, a, l, w)).join('')}`,
+  },
+  {
+    id: 'orbe-magique', name: 'Orbe magique', category: 'lumieres', tags: ['orbe', 'magie', 'mage', 'tour', 'temple', 'lumière'], w: 1, h: 1,
+    body: `${halo(50, 50, 46, 'haloV')}
+${oct(50, 50, 30, 'url(#stone)', 3.5)}
+${[0, 1, 2, 3, 4, 5, 6, 7].map((i) => { const a = (i / 8) * Math.PI * 2; return `<path d="M${(50 + Math.cos(a) * 22).toFixed(1)} ${(50 + Math.sin(a) * 22).toFixed(1)} l${(Math.cos(a + 1.2) * 4).toFixed(1)} ${(Math.sin(a + 1.2) * 4).toFixed(1)}" stroke="#7d5bb8" stroke-width="2"/>`; }).join('')}
+<circle cx="50" cy="50" r="17" fill="url(#orb)" stroke="#3d2a63" stroke-width="3"/>
+<circle cx="44" cy="44" r="5" fill="#ffffff" fill-opacity="0.85" stroke="none"/>
+${[[18, 22], [82, 26], [80, 78], [22, 80]].map(([x, y]) => `<path d="M${x} ${y - 5} V${y + 5} M${x - 5} ${y} H${x + 5}" stroke="#e8d8ff" stroke-width="2"/>`).join('')}`,
+  },
+  {
+    id: 'champignons-lumineux', name: 'Champignons lumineux', category: 'lumieres', tags: ['champignon', 'grotte', 'forêt', 'magie', 'lumière'], w: 1, h: 1,
+    body: `${halo(50, 50, 44, 'haloG')}
+${[[36, 40, 14], [62, 34, 10], [64, 62, 15], [38, 66, 9], [50, 50, 7], [22, 56, 6]].map(([x, y, r], i) => `<circle cx="${x}" cy="${y}" r="${r}" fill="url(#mush)" stroke="#1f4a44" stroke-width="2.5"/><circle cx="${x - r * 0.35}" cy="${y - r * 0.35}" r="${(r * 0.25).toFixed(1)}" fill="#effff6" stroke="none"/>${i % 2 ? '' : `<circle cx="${x + r * 0.35}" cy="${y + r * 0.2}" r="${(r * 0.16).toFixed(1)}" fill="#effff6" stroke="none"/>`}`).join('')}`,
   },
 ];
 
