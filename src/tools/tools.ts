@@ -1035,7 +1035,7 @@ export function uncoveredBuildings(lv: Level) {
     if (!w.closed || w.points.length < 3) return false;
     const inner = w.points.reduce((a, p) => ({ x: a.x + p.x / w.points.length, y: a.y + p.y / w.points.length }), { x: 0, y: 0 });
     const probe = pointInPolygon(inner, w.points) ? inner : w.points[0];
-    return !lv.roofs.some((r) => pointInPolygon(probe, r.points));
+    return !(lv.roofs ?? []).some((r) => pointInPolygon(probe, r.points));
   });
 }
 

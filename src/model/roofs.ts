@@ -196,7 +196,8 @@ export function roofHeightAt(roof: Pick<Roof, 'points' | 'shape'>, p: Vec2): num
 
 /** Toits visibles d'un niveau (calque affiché, et visible des joueurs en vue joueur) */
 export function roofsShown(level: Pick<Level, 'roofs' | 'layers'>, mode: 'gm' | 'player'): Roof[] {
-  return level.roofs.filter((r) => {
+  // carte d'avant les toits pas encore complétée : aucun toit
+  return (level.roofs ?? []).filter((r) => {
     const l = level.layers.find((x) => x.id === r.layerId);
     return !!l && l.visible && (mode === 'gm' || l.playerVisible);
   });

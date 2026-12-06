@@ -509,7 +509,8 @@ export class MapScene {
   /** Un sprite par toit ; l'image n'est repeinte que si le toit change */
   private syncRoofs(level: Level, ppc: number) {
     const live = new Set<string>();
-    for (const roof of level.roofs) {
+    const roofs = level.roofs ?? [];
+    for (const roof of roofs) {
       const node = this.node(roof.layerId);
       if (!node) continue;
       live.add(roof.id);
@@ -550,7 +551,7 @@ export class MapScene {
         }
       }
       // ordre d'empilement = ordre du tableau
-      level.roofs.forEach((r) => {
+      roofs.forEach((r) => {
         const e = node.roofs!.get(r.id);
         if (e) node.container.addChild(e.sprite);
       });

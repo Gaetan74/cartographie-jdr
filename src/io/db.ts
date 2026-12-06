@@ -1,3 +1,4 @@
+import { normalizeDoc } from '../model/doc';
 import Dexie, { type EntityTable } from 'dexie';
 import type { Prefab } from '../model/prefab';
 import type { AssetDef, MapDoc } from '../model/types';
@@ -51,14 +52,27 @@ export async function saveMap(doc: MapDoc): Promise<void> {
   await db.meta.put({ key: 'lastMapId', value: doc.id });
 }
 
+/**
+ * Complète une carte enregistrée par une version plus ancienne de l'éditeur
+ * (calques et listes ajoutés depuis, comme les toits). Sans cela, l'outil
+ * qui lit la nouvelle liste plante sur une carte d'avant.
+ */
+export function upgradeStored(doc: MapDoc): MapDoc {
+  try {
+    return normalizeDoc(doc);
+  } catch {
+    return doc;
+  }
+}
+
 export async function loadLastMap(): Promise<MapDoc | null> {
   const last = await db.meta.get('lastMapId');
   if (last) {
     const m = await db.maps.get(last.value);
-    if (m) return m.doc;
+    if (m) return upgradeStored(m.doc);
   }
   const newest = await db.maps.orderBy('updatedAt').last();
-  return newest?.doc ?? null;
+  return newest ? upgradeStored(newest.doc) : null;
 }
 
 export interface MapSummary {
@@ -83,11 +97,12 @@ export async function listMaps(): Promise<MapSummary[]> {
 }
 
 export async function getAllMaps(): Promise<MapDoc[]> {
-  return (await db.maps.toArray()).map((m) => m.doc);
+  return (await db.maps.toArray()).map((m) => upgradeStored(m.doc));
 }
 
 export async function getMap(id: string): Promise<MapDoc | null> {
-  return (await db.maps.get(id))?.doc ?? null;
+  const m = await db.maps.get(id);
+  return m ? upgradeStored(m.doc) : null;
 }
 
 export async function deleteMap(id: string): Promise<void> {
