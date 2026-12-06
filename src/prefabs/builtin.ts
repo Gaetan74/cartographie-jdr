@@ -311,10 +311,193 @@ function pontSurRiviere(): Prefab {
   return s.done('pont', 'Pont sur la rivière', 'exterieur', ['pont', 'rivière', 'gué', 'route', 'extérieur']);
 }
 
+
+// ─── Décors à thème ───
+
+function temple(): Prefab {
+  const s = new Sketch();
+  const w = s.room(1, 1, 13, 14, 'stone', 'flagstone', 0.35);
+  s.b.opening(w, 2, 5.5, 2, 'door'); // grand portail au sud (x 6,5 → 8,5)
+  for (const k of [4, 8, 11]) {
+    s.b.opening(w, 3, 14 - k, 1, 'window');
+    s.b.opening(w, 1, k - 1, 1, 'window');
+  }
+  // chœur
+  s.o('grande-statue', 7.5, 2.5);
+  s.o('autel', 7.5, 4.4);
+  s.o('porte-cierges', 3.4, 1.65);
+  s.o('porte-cierges', 11.6, 1.65);
+  s.o('brule-encens', 5, 3.2);
+  s.o('brule-encens', 10, 3.2);
+  s.o('reliquaire', 13.4, 4, 270, { scale: 0.8 });
+  s.o('lutrin', 5.3, 5, 20);
+  // nef : colonnes, bancs, tapis, lumière des vitraux
+  s.o('tapis-nef', 7.5, 8, 0, { floor: true });
+  s.o('tapis-nef', 7.5, 12, 0, { floor: true });
+  s.o('vitrail-sol', 3.6, 8, 90, { floor: true });
+  s.o('vitrail-sol', 11.4, 11, 270, { floor: true, mirror: true });
+  for (const y of [6.5, 9.5, 12.5]) {
+    s.o('colonne', 2.6, y);
+    s.o('colonne', 12.4, y);
+  }
+  for (const y of [7, 8.4, 9.8, 11.2]) {
+    s.o('banc-eglise', 5, y, 0, { scale: 0.85 });
+    s.o('banc-eglise', 10, y, 0, { scale: 0.85, mirror: true });
+  }
+  s.o('benitier', 5.3, 13.8, 0, { scale: 0.8 });
+  s.o('benitier', 9.7, 13.8, 0, { scale: 0.8 });
+  // parvis
+  s.paintRect('cobble', { x: 5, y: 15, w: 5, h: 2 });
+  s.o('marches-rondes', 7.5, 15.5, 180, { scale: 1.2 });
+  s.o('lanterne-pierre', 4.4, 16, 0, { scale: 0.8 });
+  s.o('lanterne-pierre', 10.6, 16, 0, { scale: 0.8 });
+  s.b.note({ x: 7.5, y: 3.4 }, 'Temple : sous l\'autel, une dalle descellée mène à la crypte.');
+  return s.done('temple', 'Grand temple', 'batiments', ['temple', 'église', 'cathédrale', 'sanctuaire', 'bâtiment']);
+}
+
+function forge(): Prefab {
+  const s = new Sketch();
+  const w = s.room(1, 1, 9, 7, 'stone', 'flagstone', 0.3);
+  s.paintRect('dirt', { x: 1, y: 1, w: 5, h: 5 });
+  s.b.opening(w, 2, 2, 2, 'door');
+  s.b.opening(w, 1, 2.5, 1, 'window');
+  s.b.opening(w, 0, 6.5, 1, 'window');
+  s.o('foyer-forge', 2.2, 2.2);
+  s.o('soufflet', 4.3, 1.6, 0, { scale: 0.9 });
+  s.o('enclume', 4.2, 4.2, 15);
+  s.o('cuve-trempe', 2, 4.4);
+  s.o('tas-charbon', 1.7, 6.2);
+  s.o('ratelier-outils', 7.5, 1.6);
+  s.o('etabli', 9.45, 4, 90);
+  s.o('caisse-minerai', 9.3, 6.3);
+  s.o('meule', 6.2, 3.6, 0, { scale: 0.9 });
+  s.o('tonneau', 7.4, 6.5);
+  s.o('sacs', 6.4, 6.6, 20);
+  // devant la boutique
+  s.paintRect('cobble', { x: 5, y: 8, w: 5, h: 2 });
+  s.o('tonneau', 4.2, 8.6);
+  s.o('caisse', 10.6, 8.5, 12);
+  s.o('enseigne-lumineuse', 9.6, 8.4, 0, { scale: 0.8 });
+  s.b.note({ x: 4.4, y: 5.2 }, 'Forge : le forgeron vend armes et outils (et répare les armures).');
+  return s.done('forge', 'Forge', 'batiments', ['forge', 'forgeron', 'atelier', 'village', 'bâtiment']);
+}
+
+function bibliotheque(): Prefab {
+  const s = new Sketch();
+  const w = s.room(1, 1, 12, 9, 'stone', 'planks', 0.3);
+  s.b.opening(w, 2, 5.5, 1, 'door');
+  s.b.opening(w, 3, 1.5, 1, 'secret');
+  s.o('bibliotheque-haute', 3, 1.55);
+  s.o('bibliotheque-haute', 6, 1.55);
+  s.o('bibliotheque-haute', 9, 1.55);
+  s.o('casier-parchemins', 12, 1.55);
+  s.o('bibliotheque-haute', 1.55, 5.5, 270);
+  s.o('bibliotheque-haute', 12.45, 5.5, 90);
+  s.o('table-etude', 7, 4.2);
+  s.o('chaise', 5.1, 4.2, 270);
+  s.o('chaise', 8.9, 4.2, 90);
+  s.o('livres', 6.2, 5.6, 30, { scale: 0.6 });
+  // deux rayonnages au milieu, une allée vers la porte
+  s.o('bibliotheque-haute', 4, 7.2);
+  s.o('bibliotheque-haute', 10, 7.2, 180);
+  s.o('tapis', 7, 8.6, 90, { floor: true });
+  s.o('fauteuil', 3.8, 9, 200);
+  s.o('globe', 2.6, 9);
+  s.o('pupitre', 11.4, 9);
+  s.o('livres', 10.2, 9.2, 30, { scale: 0.7 });
+  s.o('parchemins', 5, 9.1, 0, { floor: true });
+  s.o('candelabre', 3.2, 3.4);
+  s.o('candelabre', 10.8, 3.4);
+  s.b.note({ x: 2.2, y: 2.2 }, 'Bibliothèque : un livre mal rangé ouvre la porte secrète à l\'ouest.');
+  return s.done('bibliotheque', 'Bibliothèque', 'interieurs', ['bibliothèque', 'livres', 'mage', 'archives', 'intérieur']);
+}
+
+function port(): Prefab {
+  const s = new Sketch();
+  s.paintRect('cobble', { x: 0, y: 0, w: 24, h: 6.5 });
+  s.paintRect('water', { x: 0, y: 7, w: 24, h: 6 });
+  for (const x of [2, 6, 10, 14, 18, 22]) s.o('bord-quai', x, 6.5);
+  // navire amarré, passerelle et canot
+  s.o('navire', 7, 9, 90);
+  s.o('passerelle', 7, 6.9, 0, { scale: 0.9 });
+  s.o('ponton', 16, 9);
+  s.o('barque', 17.6, 9.6, 12);
+  s.o('voilier', 20.6, 10.4, 80, { scale: 0.7 });
+  // sur le quai
+  s.o('grue-port', 11.6, 4.6);
+  s.o('pile-caisses', 3, 3.8, 0);
+  s.o('pile-caisses', 13.8, 4.6, 90, { mirror: true });
+  s.o('bitte-amarrage', 4.2, 5.6, 0, { scale: 0.8 });
+  s.o('bitte-amarrage', 9.8, 5.6, 0, { scale: 0.8 });
+  s.o('cordage', 15.3, 5.6, 0, { scale: 0.8 });
+  s.o('filet-peche', 18.6, 4.2, 10, { floor: true });
+  s.o('ancre', 20.6, 3, 90);
+  s.o('tonneau', 6.2, 1.6);
+  s.o('tonneau', 7.1, 1.4, 40);
+  s.o('sacs', 8.2, 1.7, 15);
+  s.o('lampadaire', 1, 5.6, 0, { scale: 0.8 });
+  s.o('lampadaire', 16.6, 1.2, 0, { scale: 0.8 });
+  s.b.note({ x: 7, y: 9 }, 'Port : « La Mouette grise », navire marchand en partance au lever du jour.');
+  return s.done('port', 'Quai et navire', 'exterieur', ['port', 'quai', 'navire', 'bateau', 'mer', 'extérieur']);
+}
+
+function egouts(): Prefab {
+  const s = new Sketch();
+  const w = s.room(1, 1, 12, 10, 'stone', 'stone', 0.4);
+  s.b.opening(w, 3, 2, 1, 'door');
+  s.b.opening(w, 1, 7, 1, 'door');
+  // canaux en croix et grille d'arrivée
+  s.o('canal-egout', 3, 6, 90, { floor: true });
+  s.o('canal-egout', 11, 6, 90, { floor: true });
+  s.o('canal-egout', 7, 3, 0, { floor: true });
+  s.o('canal-egout', 7, 7, 0, { floor: true });
+  s.o('canal-egout', 7, 9.5, 0, { floor: true, scale: 0.75 });
+  s.o('deversoir', 7, 2);
+  s.o('grille-egout', 3, 2.6);
+  s.o('flaque', 10.5, 3, 30);
+  s.o('flaque', 4, 9.4, 200, { scale: 0.8 });
+  s.o('toile-araignee', 12, 2, 90);
+  s.o('ossements', 10.8, 9.3, 40);
+  s.o('tonneau', 1.6, 9.4, 25);
+  s.o('caisse', 2.6, 9.6, -10, { scale: 0.8 });
+  s.o('grille-egout', 11, 7.6, 0, { scale: 0.8 });
+  s.torch(1.4, 4.5, 'left');
+  s.torch(12.6, 4.5, 'right');
+  s.b.note({ x: 7, y: 6 }, 'Égouts : les rats-garous ont leur repaire derrière la grille nord.');
+  return s.done('egouts', 'Carrefour des égouts', 'donjon', ['égout', 'souterrain', 'canal', 'ville', 'donjon']);
+}
+
+function ruines(): Prefab {
+  const s = new Sketch();
+  s.paintRect('flagstone', { x: 3, y: 3, w: 10, h: 8 });
+  s.paintDisc('grass', { x: 11, y: 9 }, 2.4, 1.2, 0.8);
+  s.paintDisc('grass', { x: 4, y: 4 }, 1.6, 1, 0.6);
+  for (const [x, y, r] of [[5, 6, 0], [9, 5, 90], [7, 9, 180]] as const) s.o('dalles-brisees', x, y, r, { floor: true });
+  // ce qu'il reste de l'enceinte
+  s.o('mur-effondre', 4.5, 2.5);
+  s.o('mur-effondre', 11.5, 2.5, 180, { mirror: true });
+  s.o('mur-effondre', 2.5, 7.5, 90);
+  s.o('arche-ruinee', 8, 11.5);
+  s.o('lierre', 3, 4.6, 90, { floor: true });
+  s.o('lierre', 12.2, 3.6, 0, { floor: true, mirror: true });
+  // colonnade
+  for (const [x, y, broken] of [[5, 4.5, false], [11, 4.5, true], [5, 9, true], [11, 9, false]] as const) s.o(broken ? 'colonne-tronquee' : 'colonne', x, y, 0);
+  s.o('pilier-brise', 13.4, 7, 70);
+  s.o('statue-renversee', 8, 6.8, 20);
+  s.o('tas-gravats', 12.3, 10.4, -10);
+  s.o('eboulis', 3.6, 10.6, 30, { scale: 0.8 });
+  s.o('arbre', 14.5, 2, 0, { scale: 0.8 });
+  s.o('herbes-hautes', 9.6, 3.6, 40);
+  s.o('herbes-hautes', 6.4, 10.2, 200);
+  s.o('buisson', 1.2, 12.2);
+  s.b.note({ x: 8, y: 6 }, 'Ruines : la statue renversée cache l\'entrée d\'un caveau.');
+  return s.done('ruines', 'Ruines de temple', 'exterieur', ['ruines', 'vestiges', 'temple', 'colonnes', 'extérieur']);
+}
+
 let cache: Prefab[] | null = null;
 
 /** Prefabs fournis (calculés à la première demande) */
 export function builtinPrefabs(): Prefab[] {
-  if (!cache) cache = [taverne(), ferme(), tour(), sanctuaire(), salleDeGarde(), campement(), placeDuPuits(), pontSurRiviere()];
+  if (!cache) cache = [taverne(), ferme(), tour(), sanctuaire(), salleDeGarde(), campement(), placeDuPuits(), pontSurRiviere(), temple(), forge(), bibliotheque(), port(), egouts(), ruines()];
   return cache;
 }

@@ -181,8 +181,8 @@ describe('prefabs fournis', () => {
       expect(decodeWeights(t.weights).length).toBe(p.width * p.height * TERRAIN_SUBDIV * TERRAIN_SUBDIV);
     }
     expect(p.terrain.length).toBeGreaterThan(0);
-    expect(p.width).toBeLessThanOrEqual(20);
-    expect(p.height).toBeLessThanOrEqual(16);
+    expect(p.width).toBeLessThanOrEqual(24);
+    expect(p.height).toBeLessThanOrEqual(20);
   });
 
   it('la taverne a une salle, une cuisine, des portes et des fenêtres', () => {

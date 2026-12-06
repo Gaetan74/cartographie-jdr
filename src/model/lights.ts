@@ -2,6 +2,7 @@
 // Utilisé par l'éditeur (halo, aperçu de nuit) et par les exports VTT
 // (lumières automatiques). Module pur, sans DOM.
 
+import { DECOR_LIGHTS } from '../assets/decors';
 import { dist } from './geometry';
 import type { AssetDef, Layer, Level, PlacedObject, Vec2 } from './types';
 
@@ -57,6 +58,8 @@ export const LIGHT_PRESETS: Record<string, LightPreset> = {
   'cristal-lumineux': { bright: 2, dim: 4.5, color: '#7fd8ff', animation: 'pulse' },
   'orbe-magique': { bright: 2, dim: 5, color: '#c69bff', animation: 'pulse' },
   'champignons-lumineux': { bright: 1, dim: 3, color: '#7dffc8', animation: 'pulse', intensity: 0.6 },
+  // ─── décors à thème (forge, temple, bibliothèque) ───
+  ...DECOR_LIGHTS,
 };
 
 export const DEFAULT_LIGHT_PRESET: LightPreset = { bright: 2, dim: 4, color: '#ffb547', animation: 'flame' };
