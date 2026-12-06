@@ -36,6 +36,7 @@ test('carte de région en hexagones : peindre, semer, poser, exporter vers Found
   await page.getByLabel('Largeur (cases)').fill('20');
   await page.getByLabel('Hauteur (cases)').fill('14');
   await page.getByRole('combobox', { name: 'Grille' }).selectOption('hex-flat');
+  await page.getByRole('group', { name: 'Pour quelle table virtuelle ?' }).getByRole('button', { name: /^Autre/ }).click();
   await page.getByRole('button', { name: 'Créer la carte' }).click();
   await expect(page.locator('.dialog')).toHaveCount(0, { timeout: 60_000 });
   await expect(page.getByTestId('grid-label')).toHaveText('Hexagones à plat · 1 hexagone = 5 km');
@@ -118,6 +119,7 @@ test('générer une région en hexagones', async ({ page }) => {
   await page.getByRole('group', { name: 'Type de carte à générer' }).getByRole('button', { name: 'Région', exact: true }).click();
   await page.getByLabel('Graine').fill('e2e-hex');
   await page.getByRole('combobox', { name: 'Grille de la région' }).selectOption('hex-pointy');
+  await page.getByRole('group', { name: 'Pour quelle table virtuelle ?' }).getByRole('button', { name: /^Autre/ }).click();
   await page.getByRole('button', { name: 'Générer la carte' }).click();
   // en intégration continue (WebGL logiciel), le premier rendu de la carte générée est lent
   await expect(page.locator('.dialog')).toHaveCount(0, { timeout: 150_000 });

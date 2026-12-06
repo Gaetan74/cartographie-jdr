@@ -282,6 +282,7 @@ test('générer un donjon puis le retoucher', async ({ page }) => {
   await page.getByRole('button', { name: 'Générer…' }).click();
   await page.getByRole('group', { name: 'Type de carte à générer' }).getByRole('button', { name: 'Donjon', exact: true }).click();
   await page.getByLabel('Graine').fill('e2e-crypte');
+  await page.getByRole('group', { name: 'Pour quelle table virtuelle ?' }).getByRole('button', { name: /^Autre/ }).click();
   await page.getByRole('button', { name: 'Générer la carte' }).click();
   // en intégration continue (WebGL logiciel), le premier rendu de la carte générée est lent
   await expect(page.locator('.dialog')).toHaveCount(0, { timeout: 120_000 });
@@ -295,6 +296,7 @@ test('générer un donjon puis le retoucher', async ({ page }) => {
   const walls = JSON.stringify(lv.walls.map((w: any) => w.points));
   await page.getByRole('button', { name: 'Générer…' }).click();
   await page.getByLabel('Graine').fill('e2e-crypte');
+  await page.getByRole('group', { name: 'Pour quelle table virtuelle ?' }).getByRole('button', { name: /^Autre/ }).click();
   await page.getByRole('button', { name: 'Générer la carte' }).click();
   // en intégration continue (WebGL logiciel), le premier rendu de la carte générée est lent
   await expect(page.locator('.dialog')).toHaveCount(0, { timeout: 120_000 });
