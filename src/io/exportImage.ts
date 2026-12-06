@@ -5,6 +5,8 @@ import { assetTexture } from '../render/assetTextures';
 import { CELL, MapScene } from '../render/scene';
 import { labelFontsReady } from '../render/labelDecor';
 import { composeTerrain } from '../render/terrainCompose';
+import { lightmapCanvas } from '../render/lighting';
+import { collectLights, layerShown } from '../model/lights';
 import { ambianceCanvas, fogCanvas, glowCanvas } from '../render/ambiance';
 
 export interface ImageExportOptions {
@@ -23,6 +25,12 @@ export interface ImageExportOptions {
    * vue joueur : celles marquées « visibles des joueurs »). Défaut : non.
    */
   notes?: boolean;
+  /**
+   * Nuit : l'image est assombrie selon la lumière ambiante du niveau, et
+   * éclairée par les lumières et objets lumineux. Défaut : non (les tables
+   * virtuelles gèrent elles-mêmes la nuit).
+   */
+  night?: boolean;
 }
 
 /** Taille maximale d'image acceptée par les navigateurs (côté et surface) */
@@ -120,6 +128,15 @@ export async function exportLevelImage(
     inner.removeChildren();
     scene.destroy();
     outer.destroy({ children: true });
+  }
+
+  if (opts.night && level.ambientLight < 0.999) {
+    const spots = collectLights(level, getAsset, (id) => layerShown(level.layers, id, opts.mode));
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.globalCompositeOperation = 'multiply';
+    ctx.drawImage(lightmapCanvas(doc.width, doc.height, level.ambientLight, spots), 0, 0, width, height);
+    ctx.globalCompositeOperation = 'source-over';
   }
 
   if (opts.ambiance) {

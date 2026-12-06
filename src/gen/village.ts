@@ -167,7 +167,7 @@ export function generateVillage(opts: VillageOptions): MapDoc {
     const a = a0 + i * Math.PI;
     b.object('banc-pierre', { x: sq.x + Math.cos(a) * 2.6, y: sq.y + Math.sin(a) * 2.6 }, { rotation: Math.round((a * 180) / Math.PI + 90) });
   }
-  b.object('lanterne', { x: sq.x + SQ_R - 1, y: sq.y - SQ_R + 1.5 }, { scale: 0.8 });
+  b.object('lampadaire', { x: sq.x + SQ_R - 1, y: sq.y - SQ_R + 1.5 }, { scale: 0.9 });
   const stall = { x: sq.x - SQ_R + 1.6, y: sq.y + 0.8 };
   b.object('caisse', stall, { rotation: 10 });
   b.object('tonneau', { x: stall.x + 0.2, y: stall.y + 1 });
@@ -426,7 +426,7 @@ function buildHouse(b: LevelBuilder, rng: Rng, h: House, level: MapDoc['levels']
       if (chance(rng, 0.6)) f.corner(pick(rng, ['tonneau', 'panier-legumes', 'jarres']));
       if (chance(rng, 0.3)) f.anywhere('tapis-ovale', 2, 1);
   }
-  // abords : bois, tonneaux, lanterne à la porte
+  // abords : bois, tonneaux, lanterne (ou enseigne) à la porte
   const outside = (s: Side, k: number): Vec2 => {
     if (s === 'top') return { x: h.x + k, y: h.y - 0.7 };
     if (s === 'bottom') return { x: h.x + k, y: h.y + h.h + 0.7 };
@@ -441,7 +441,9 @@ function buildHouse(b: LevelBuilder, rng: Rng, h: House, level: MapDoc['levels']
   if (h.kind === 'taverne' || chance(rng, 0.3)) {
     const [cx, cy] = doorCell;
     const along = h.door === 'top' || h.door === 'bottom' ? cx - h.x + 0.5 + 1.2 : cy - h.y + 0.5 + 1.2;
-    b.object('lanterne', outside(h.door, along), { scale: 0.7 });
+    // l'auberge a son enseigne éclairée, les maisons une simple lanterne
+    if (h.kind === 'taverne') b.object('enseigne-lumineuse', outside(h.door, along), { scale: 0.9 });
+    else b.object('lanterne', outside(h.door, along), { scale: 0.7 });
   }
   void windows;
 }

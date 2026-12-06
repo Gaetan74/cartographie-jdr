@@ -111,6 +111,7 @@ export function MapView() {
   const snap = useEditor((s) => s.snap);
   const showGrid = useEditor((s) => s.showGrid);
   const ambiance = useEditor((s) => s.ambiance);
+  const nightPreview = useEditor((s) => s.nightPreview);
   const doc = useEditor((s) => s.doc);
   const status = useEditor((s) => s.status);
   const levelName = useEditor((s) => currentLevel(s).name);
@@ -199,6 +200,10 @@ export function MapView() {
         <label>
           <input type="checkbox" checked={ambiance} onChange={(e) => set({ ambiance: e.target.checked })} />
           Ambiance
+        </label>
+        <label title="Assombrit la carte selon la lumière ambiante du niveau : seules les lumières et les objets lumineux l'éclairent">
+          <input type="checkbox" aria-label="Aperçu de nuit" checked={nightPreview} onChange={(e) => set({ nightPreview: e.target.checked })} />
+          Nuit
         </label>
         <span>Zoom {Math.round(zoom * 100)} %</span>
         <span>

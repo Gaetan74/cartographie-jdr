@@ -53,6 +53,8 @@ export interface EditorState {
   showGrid: boolean;
   /** Lavis, vignettage et grain de papier */
   ambiance: boolean;
+  /** Aperçu de nuit : la carte s'assombrit selon la lumière ambiante du niveau */
+  nightPreview: boolean;
   viewMode: 'gm' | 'player';
   brush: BrushSettings;
   wallStyle: WallStyle;
@@ -135,6 +137,7 @@ export const useEditor = create<EditorState>()((set, get) => ({
   snap: true,
   showGrid: true,
   ambiance: true,
+  nightPreview: false,
   viewMode: 'gm',
   noteAutoNumber: true,
   notesBookOpen: false,

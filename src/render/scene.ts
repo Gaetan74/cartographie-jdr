@@ -10,6 +10,8 @@ import { PATH_ORDER, bridgeSpots, drawBridge, drawPath } from './pathDecor';
 import { buildLabel, labelFontsReady } from './labelDecor';
 import { drawTerrainRegion, terrainDiff, type CellRect } from './terrainCompose';
 import { buildDecor } from './mapDecor';
+import { collectLights, layerShown } from '../model/lights';
+import { colorNumber, lightmapCanvas } from './lighting';
 
 /** Unités du monde Pixi par case */
 export const CELL = 100;
@@ -42,6 +44,11 @@ export interface SceneOptions {
    * joueurs » apparaissent. Défaut : full.
    */
   notes?: 'full' | 'markers' | 'none';
+  /**
+   * Aperçu de nuit : la carte s'assombrit selon la lumière ambiante du
+   * niveau, et seules les lumières l'éclairent. Défaut : non.
+   */
+  night?: boolean;
 }
 
 interface LayerNode {
@@ -55,7 +62,6 @@ interface LayerNode {
   walls?: Graphics;
   openings?: Graphics;
   objects?: Map<string, Sprite>;
-  lights?: Container;
 }
 
 let glowTexture: Texture | null = null;
@@ -124,9 +130,11 @@ export class MapScene {
   private nodes = new Map<string, LayerNode>();
   /** Repères des notes, au-dessus de tout le reste */
   private notesRoot = new Container({ label: 'notes' });
+  /** Halos des lumières (posées et objets lumineux) et voile de nuit */
+  private lightsRoot = new Container({ label: 'lumières' });
   private last: Partial<{
     terrain: unknown; walls: unknown; cliffs: unknown; paths: unknown; labels: unknown; openings: unknown; objects: unknown; lights: unknown; notes: unknown;
-    layers: unknown; decor: unknown; mode: string; notesMode: string; w: number; h: number; showGrid: boolean; gridWidth: number; gridKey: string; markers: boolean; ambiance: boolean;
+    layers: unknown; decor: unknown; mode: string; night: boolean; ambient: number; notesMode: string; w: number; h: number; showGrid: boolean; gridWidth: number; gridKey: string; markers: boolean; ambiance: boolean;
   }> = {};
   private destroyed = false;
   /** Appelé quand une texture d'asset finit de charger */
@@ -160,7 +168,12 @@ export class MapScene {
     if (L.cliffs !== level.cliffs || L.layers !== level.layers) this.drawCliffs(level);
     if (L.labels !== level.labels || L.layers !== level.layers) this.drawLabels(level);
     if (L.objects !== level.objects || L.layers !== level.layers) this.syncObjects(level, opts);
-    if (L.lights !== level.lights || L.layers !== level.layers || L.markers !== opts.editorMarkers) this.drawLights(level, opts);
+    const night = !!opts.night;
+    if (
+      L.lights !== level.lights || L.objects !== level.objects || L.layers !== level.layers || L.markers !== opts.editorMarkers ||
+      modeChanged || sizeChanged || L.night !== night || L.ambient !== level.ambientLight
+    )
+      this.drawLights(doc, level, opts);
     if (L.notes !== level.notes || L.layers !== level.layers || modeChanged || L.notesMode !== (opts.notes ?? 'full')) this.drawNotes(level, opts.mode, opts.notes ?? 'full');
     if (sizeChanged || L.showGrid !== opts.showGrid || L.gridWidth !== opts.gridWidth || L.gridKey !== gridKey(doc)) this.drawGrid(doc, opts);
     if (sizeChanged || L.ambiance !== opts.ambiance) this.drawAmbiance(doc, opts.ambiance);
@@ -170,7 +183,7 @@ export class MapScene {
       terrain: level.terrain, walls: level.walls, cliffs: level.cliffs, paths: level.paths, labels: level.labels, openings: level.openings, objects: level.objects,
       lights: level.lights, notes: level.notes, layers: level.layers, decor: doc.decor, mode: opts.mode, notesMode: opts.notes ?? 'full',
       w: doc.width, h: doc.height, showGrid: opts.showGrid, gridWidth: opts.gridWidth, gridKey: gridKey(doc), markers: opts.editorMarkers,
-      ambiance: opts.ambiance,
+      ambiance: opts.ambiance, night, ambient: level.ambientLight,
     });
   }
 
@@ -202,7 +215,9 @@ export class MapScene {
       }
       this.root.addChild(node.container);
     }
+    // le voile de nuit passe aussi sur l'ambiance (lavis, brume)
     if (this.ambiance) this.root.addChild(this.ambiance);
+    this.root.addChild(this.lightsRoot);
     if (this.decor) this.root.addChild(this.decor);
     this.root.addChild(this.grid);
     this.root.addChild(this.notesRoot);
@@ -473,26 +488,37 @@ export class MapScene {
     }
   }
 
-  private drawLights(level: Level, opts: SceneOptions) {
-    for (const node of this.nodes.values()) node.lights?.removeChildren().forEach((c) => c.destroy());
-    for (const light of level.lights) {
-      const node = this.node(light.layerId);
-      if (!node) continue;
-      if (!node.lights) {
-        node.lights = new Container();
-        node.container.addChild(node.lights);
-      }
+  private drawLights(doc: MapDoc, level: Level, opts: SceneOptions) {
+    const root = this.lightsRoot;
+    root.removeChildren().forEach((c) => c.destroy({ children: true, texture: c.label === 'nuit', textureSource: c.label === 'nuit' }));
+    const spots = collectLights(level, opts.getAsset, (id) => layerShown(level.layers, id, opts.mode));
+    const night = !!opts.night && level.ambientLight < 0.999;
+    if (night) {
+      // voile de nuit : la carte de lumière, en mode produit
+      const veil = new Sprite(Texture.from(lightmapCanvas(doc.width, doc.height, level.ambientLight, spots)));
+      veil.label = 'nuit';
+      veil.blendMode = 'multiply';
+      veil.width = doc.width * CELL;
+      veil.height = doc.height * CELL;
+      root.addChild(veil);
+    }
+    for (const l of spots) {
       const glow = new Sprite(getGlowTexture());
       glow.anchor.set(0.5);
-      glow.position.set(light.position.x * CELL, light.position.y * CELL);
-      const size = light.dimRadius * 2 * CELL;
-      glow.width = size;
-      glow.height = size;
-      glow.tint = light.color;
-      glow.alpha = Math.max(0, Math.min(1, light.intensity)) * 0.55;
+      glow.position.set(l.position.x * CELL, l.position.y * CELL);
+      // de jour, un objet lumineux garde un halo discret autour de la flamme
+      // de nuit, la carte de lumière éclaire déjà : juste un cœur chaud autour de la flamme
+      const r = night ? Math.max(0.5, l.bright * 0.6) : l.auto ? Math.max(0.6, l.bright) : l.dim;
+      glow.width = glow.height = r * 2 * CELL;
+      glow.tint = colorNumber(l.color);
+      const k = Math.max(0, Math.min(1, l.intensity));
+      glow.alpha = k * (night ? 0.3 : l.auto ? 0.4 : 0.55);
       glow.blendMode = 'add';
-      node.lights.addChild(glow);
-      if (opts.editorMarkers) {
+      root.addChild(glow);
+    }
+    if (opts.editorMarkers) {
+      for (const light of level.lights) {
+        if (!layerShown(level.layers, light.layerId, opts.mode)) continue;
         const m = new Graphics();
         m.position.set(light.position.x * CELL, light.position.y * CELL);
         m.circle(0, 0, 13).fill(0xf6c453).stroke({ width: 3, color: INK });
@@ -501,7 +527,7 @@ export class MapScene {
           m.moveTo(Math.cos(a) * 17, Math.sin(a) * 17).lineTo(Math.cos(a) * 24, Math.sin(a) * 24);
         }
         m.stroke({ width: 3, color: INK });
-        node.lights.addChild(m);
+        root.addChild(m);
       }
     }
   }
@@ -630,7 +656,8 @@ export class MapScene {
     layer(fogCanvas(doc.width, doc.height), 'normal');
     const sprite = box;
     this.ambiance = sprite;
-    if (this.grid.parent === this.root) this.root.addChildAt(sprite, this.root.getChildIndex(this.grid));
+    if (this.lightsRoot.parent === this.root) this.root.addChildAt(sprite, this.root.getChildIndex(this.lightsRoot));
+    else if (this.grid.parent === this.root) this.root.addChildAt(sprite, this.root.getChildIndex(this.grid));
     else this.root.addChild(sprite);
   }
 

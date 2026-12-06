@@ -164,6 +164,8 @@ export interface PlacedObject {
   scale: number;
   mirror: boolean;
   blocksSight: boolean;
+  /** Objet lumineux éteint : ni halo ni lumière exportée */
+  lightOff?: boolean;
   /** Carte de détail ouverte au double-clic */
   link?: MapLink;
 }

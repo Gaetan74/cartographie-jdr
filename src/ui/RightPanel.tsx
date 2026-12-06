@@ -2,6 +2,7 @@ import type { Draft } from 'immer';
 import type { CliffStyle, FrameStyle, GridSettings, LabelStyle, MapDecor, Level, OpeningKind, OpeningState, PathKind, WallStyle } from '../model/types';
 import { LABEL_STYLE_NAMES } from '../render/labelDecor';
 import { getAsset } from '../state/assets';
+import { collectLights, lightPresetFor } from '../model/lights';
 import { BorderColors } from './LeftPanel';
 import { GRID_CHOICES, NO_DECOR, gridChoiceOf, withGridChoice } from '../model/doc';
 import { currentLevel, useEditor } from '../state/store';
@@ -98,6 +99,7 @@ function Properties() {
           <p className="hint">Sélectionne un élément (outil Sélection, V) pour le régler ici.</p>
         </div>
         <GridPanel />
+        <LightingPanel />
         <DecorPanel />
       </>
     );
@@ -328,6 +330,21 @@ function Properties() {
         <Field label="Bloque la vue">
           <input type="checkbox" checked={o.blocksSight} onChange={(e) => up((x) => void (x.blocksSight = e.target.checked))} />
         </Field>
+        {lightPresetFor(asset) && (
+          <Field label="Allumé">
+            <input
+              type="checkbox"
+              aria-label="Objet allumé"
+              checked={!o.lightOff}
+              onChange={(e) =>
+                up((x) => {
+                  if (e.target.checked) delete x.lightOff;
+                  else x.lightOff = true;
+                })
+              }
+            />
+          </Field>
+        )}
         <Field label="Calque">
           <select value={o.layerId} onChange={(e) => up((x) => void (x.layerId = e.target.value))}>
             {objectLayers.map((l) => (
@@ -471,6 +488,43 @@ const FRAME_NAMES: [FrameStyle, string][] = [
 ];
 
 /** Habillage de la carte : cadre, parchemin, échelle, légende, côtes */
+/** Lumière ambiante du niveau (jour ↔ nuit) et aperçu de nuit */
+function LightingPanel() {
+  const level = useEditor(currentLevel);
+  const night = useEditor((s) => s.nightPreview);
+  const edit = useEditor.getState().edit;
+  const set = useEditor.getState().set;
+  const asset = (id: string) => getAsset(id);
+  const glowing = level.objects.filter((o) => !o.lightOff && lightPresetFor(asset(o.assetId))).length;
+  const pct = Math.round(level.ambientLight * 100);
+  return (
+    <div className="panel-section">
+      <div className="panel-title">Éclairage</div>
+      <Field label={`Lumière ambiante (${pct} %)`}>
+        <input
+          type="range"
+          aria-label="Lumière ambiante"
+          min={0}
+          max={1}
+          step={0.05}
+          value={level.ambientLight}
+          onChange={(e) => {
+            const v = Number(e.target.value);
+            edit((lv) => void (lv.ambientLight = v), 'level:ambient');
+            if (v < 1 && !night) set({ nightPreview: true });
+          }}
+        />
+      </Field>
+      <Field label="Aperçu de nuit">
+        <input type="checkbox" checked={night} onChange={(e) => set({ nightPreview: e.target.checked })} />
+      </Field>
+      <p className="hint">
+        {pct >= 100 ? 'Plein jour.' : pct <= 10 ? 'Nuit noire.' : pct < 50 ? 'Nuit ou crépuscule.' : 'Pénombre.'} {level.lights.length} lumière(s) posée(s), {glowing} objet(s) lumineux allumé(s). La lumière ambiante est reprise par l'export Foundry et Universal VTT.
+      </p>
+    </div>
+  );
+}
+
 function DecorPanel() {
   const decor = useEditor((s) => s.doc.decor) ?? NO_DECOR;
   const editDoc = useEditor.getState().editDoc;
@@ -507,6 +561,7 @@ function Readiness() {
   const segs = level.walls.reduce((s, w) => s + Math.max(0, w.points.length - 1) + (w.closed ? 1 : 0), 0);
   const doors = level.openings.filter((o) => o.kind !== 'window').length;
   const windows = level.openings.filter((o) => o.kind === 'window').length;
+  const lights = collectLights(level, getAsset, () => true).length;
   return (
     <div className="panel-section">
       <div className="readiness">
@@ -515,7 +570,7 @@ function Readiness() {
         </span>
         <div className="hint" style={{ color: '#c4c8cf' }}>
           <b style={{ color: 'var(--text)' }}>Données prêtes pour les exports VTT</b>
-          {segs} segment(s) de mur, {doors} porte(s), {windows} fenêtre(s), {level.lights.length} lumière(s). Export Foundry et Universal VTT (Roll20) dans « Exporter ».
+          {segs} segment(s) de mur, {doors} porte(s), {windows} fenêtre(s), {lights} lumière(s). Export Foundry et Universal VTT (Roll20) dans « Exporter ».
         </div>
       </div>
     </div>

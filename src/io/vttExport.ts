@@ -6,10 +6,12 @@
 // - portes, portes secrètes et fenêtres posées sur les murs ;
 // - objets qui bloquent la vue (arbres, rochers, colonnes…) : contour fermé ;
 // - lumières posées + lumières automatiques des torches, braseros, feux,
-//   cheminées… (sauf si une lumière est déjà posée dessus).
+//   cheminées, lampadaires… (sauf si une lumière est déjà posée dessus,
+//   ou si l'objet est éteint).
 // Ce module est pur (pas de DOM) : il est testé tel quel.
 
 import { cutWall, dist, openingGeometry } from '../model/geometry';
+import { collectLights, lightPresetFor, type LightAnimation } from '../model/lights';
 import type { AssetDef, Layer, Level, MapDoc, OpeningKind, OpeningState, Vec2 } from '../model/types';
 
 /** Segment bloquant, en cases */
@@ -34,7 +36,7 @@ export interface VttDoor {
   state: OpeningState;
 }
 
-export type LightAnimation = 'torch' | 'flame' | 'none';
+export type { LightAnimation };
 
 export interface VttLight {
   position: Vec2;
@@ -59,33 +61,7 @@ export interface CollectOptions {
   mode: 'gm' | 'player';
 }
 
-interface LightPreset {
-  bright: number;
-  dim: number;
-  color: string;
-  animation: LightAnimation;
-}
-
-/** Lumières des objets intégrés (rayons en cases) */
-const LIGHT_PRESETS: Record<string, LightPreset> = {
-  torche: { bright: 2, dim: 4, color: '#ff9c3a', animation: 'torch' },
-  brasero: { bright: 3, dim: 6, color: '#ff8a2a', animation: 'torch' },
-  'feu-camp': { bright: 4, dim: 8, color: '#ff8f33', animation: 'torch' },
-  cheminee: { bright: 3, dim: 6, color: '#ff9440', animation: 'torch' },
-  poele: { bright: 1, dim: 2, color: '#ff8a2a', animation: 'flame' },
-  chandelier: { bright: 1.5, dim: 3, color: '#ffd27a', animation: 'flame' },
-  lanterne: { bright: 2, dim: 4, color: '#ffcf6e', animation: 'flame' },
-};
-const DEFAULT_PRESET: LightPreset = { bright: 2, dim: 4, color: '#ffb547', animation: 'flame' };
-const LIGHT_TAGS = ['lumière', 'torche', 'lanterne', 'bougie', 'lampe'];
-
-/** Préréglage de lumière d'un asset, ou null s'il n'éclaire pas */
-export function lightPresetFor(asset: AssetDef | undefined): LightPreset | null {
-  if (!asset || asset.category === 'region') return null;
-  if (LIGHT_PRESETS[asset.id]) return LIGHT_PRESETS[asset.id];
-  if (asset.category === 'lumieres' || asset.tags.some((t) => LIGHT_TAGS.includes(t))) return DEFAULT_PRESET;
-  return null;
-}
+export { lightPresetFor };
 
 /** Contour fermé d'un objet qui bloque la vue (un peu rentré dans l'image) */
 export function objectOutline(center: Vec2, w: number, h: number, rotationDeg: number, round: boolean): Vec2[] {
@@ -159,25 +135,10 @@ export function collectVttData(
     }
   }
 
-  const manual = level.lights.filter((l) => layerUsable(level.layers, l.layerId, opts.mode));
-  for (const l of manual) {
-    lights.push({
-      position: rp(l.position),
-      bright: l.brightRadius,
-      dim: Math.max(l.dimRadius, l.brightRadius),
-      color: l.color,
-      intensity: l.intensity,
-      animation: 'none',
-      auto: false,
-    });
-  }
-  for (const obj of level.objects) {
-    if (!layerUsable(level.layers, obj.layerId, opts.mode)) continue;
-    const preset = lightPresetFor(getAsset(obj.assetId));
-    if (!preset) continue;
-    // une lumière posée à la main sur l'objet le remplace
-    if (manual.some((l) => dist(l.position, obj.position) < 0.75)) continue;
-    lights.push({ position: rp(obj.position), ...preset, intensity: 0.8, auto: true });
+  for (const l of collectLights(level, getAsset, (id) => layerUsable(level.layers, id, opts.mode))) {
+    const { layerId: _layer, ...rest } = l;
+    void _layer;
+    lights.push({ ...rest, position: rp(l.position) });
   }
 
   return { walls, doors, lights };
