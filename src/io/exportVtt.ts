@@ -129,7 +129,7 @@ dans la configuration de la scène que le décalage de la grille est à 0.
     : '';
   const notesStep = notes
     ? `
-4. Notes du MJ et pièges (${notes.count}) : onglet Macros (barre du bas), crée une
+4. Notes du MJ (${notes.count})${secrets.traps ? ', pièges compris' : ''} : onglet Macros (barre du bas), crée une
    macro de type « Script », colle le contenu de « ${notes.macroFile} »
    et exécute-la, scène ouverte. Elle crée le journal « Notes MJ » (caché
    aux joueurs) et une épingle par note sur la carte ; un clic sur une
