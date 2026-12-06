@@ -12,7 +12,8 @@
 
 import { cutWall, dist, openingGeometry } from '../model/geometry';
 import { collectLights, lightPresetFor, type LightAnimation } from '../model/lights';
-import type { AssetDef, Layer, Level, MapDoc, OpeningKind, OpeningState, Vec2 } from '../model/types';
+import type { AssetDef, Layer, Level, MapDoc, OpeningKind, OpeningState, Roof, RoofOcclusion, RoofShape, RoofStyle, Vec2 } from '../model/types';
+import { roofFrame } from '../model/roofs';
 
 /** Segment bloquant, en cases */
 export interface VttWall {
@@ -245,6 +246,10 @@ export const FOUNDRY = {
   DS_OPEN: 1,
   DS_LOCKED: 2,
   GRID_SQUARE: 1,
+  /** CONST.OCCLUSION_MODES : tout le toit s'efface quand un jeton est dessous */
+  OCCLUSION_FADE: 1,
+  /** Le toit s'efface là où le personnage voit (par une porte, une fenêtre) */
+  OCCLUSION_VISION: 4,
   /** Hexagones pointe en haut, lignes impaires décalées */
   GRID_HEXODDR: 2,
   /** Hexagones à plat, colonnes impaires décalées */
@@ -276,6 +281,8 @@ export interface FoundryOptions {
   imagePath: string;
   ambientLight: number;
   rand?: () => number;
+  /** Toits : tuiles en surplomb qui s'effacent quand un jeton entre dessous */
+  roofs?: RoofPlacement[];
 }
 
 export function buildFoundryScene(doc: MapDoc, data: VttData, opts: FoundryOptions) {
@@ -375,10 +382,30 @@ export function buildFoundryScene(doc: MapDoc, data: VttData, opts: FoundryOptio
       globalLight: { enabled: opts.ambientLight >= 0.75, alpha: 0.5, bright: false, color: null, coloration: 1, luminosity: 0, saturation: 0, contrast: 0, shadows: 0, darkness: { min: 0, max: 1 } },
       cycle: true,
     },
+    // les tuiles dont l'élévation atteint celle du premier plan sont « en surplomb »
+    foregroundElevation: roofElevation(doc),
     walls,
     lights,
     tokens: [],
-    tiles: [],
+    tiles: (opts.roofs ?? []).map((r, i) => ({
+      _id: id(),
+      texture: { src: r.file, anchorX: 0.5, anchorY: 0.5, offsetX: 0, offsetY: 0, fit: 'fill', scaleX: 1, scaleY: 1, rotation: 0, tint: '#ffffff', alphaThreshold: 0.75 },
+      x: r.x,
+      y: r.y,
+      width: r.width,
+      height: r.height,
+      elevation: roofElevation(doc),
+      sort: i,
+      rotation: 0,
+      alpha: 1,
+      hidden: false,
+      locked: false,
+      // le toit disparaît complètement (alpha 0) quand un personnage entre
+      occlusion: { mode: r.occlusion === 'vision' ? FOUNDRY.OCCLUSION_VISION : FOUNDRY.OCCLUSION_FADE, alpha: 0 },
+      restrictions: { light: true, weather: true },
+      video: { loop: true, autoplay: true, volume: 0 },
+      flags: { 'cartographie-jdr': { roofId: r.id } },
+    })),
     drawings: [],
     notes: [],
     sounds: [],
@@ -398,5 +425,99 @@ export function vttSummary(data: VttData) {
     windows: data.walls.filter((w) => w.window).length,
     lights: data.lights.length,
     autoLights: data.lights.filter((l) => l.auto).length,
+  };
+}
+
+// ─── Toits ──────────────────────────────────────────────────────────────
+
+/** Toit placé sur l'image exportée */
+export interface RoofPlacement {
+  id: string;
+  /** Chemin de l'image du toit (PNG transparent, ombre comprise) */
+  file: string;
+  /** Coin haut-gauche et taille de l'image sur la carte, en pixels */
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  /** Même cadre, en cases */
+  cells: { x: number; y: number; width: number; height: number };
+  /** Contour exact du toit (sans l'ombre), en pixels de la carte */
+  outline: [number, number][];
+  /** Contour exact du toit, en cases */
+  outlineCells: [number, number][];
+  style: RoofStyle;
+  shape: RoofShape;
+  occlusion: RoofOcclusion;
+}
+
+const r3 = (v: number) => Math.round(v * 1000) / 1000;
+
+export function roofPlacements(roofs: Roof[], ppc: number, fileOf: (index: number, roof: Roof) => string): RoofPlacement[] {
+  return roofs
+    .filter((r) => r.points.length >= 3)
+    .map((roof, i) => {
+      const f = roofFrame(roof.points, ppc);
+      return {
+        id: roof.id,
+        file: fileOf(i, roof),
+        ...f.px,
+        cells: { x: r3(f.cells.x), y: r3(f.cells.y), width: r3(f.cells.width), height: r3(f.cells.height) },
+        outline: roof.points.map((p) => [Math.round(p.x * ppc * 10) / 10, Math.round(p.y * ppc * 10) / 10] as [number, number]),
+        outlineCells: roof.points.map((p) => [r3(p.x), r3(p.y)] as [number, number]),
+        style: roof.style,
+        shape: roof.shape,
+        occlusion: roof.occlusion,
+      };
+    });
+}
+
+/** Hauteur des toits dans Foundry (unités de la grille) : au-dessus des jetons */
+export function roofElevation(doc: MapDoc): number {
+  return Math.max(1, Math.round(doc.grid.cellDistance * 4 * 100) / 100);
+}
+
+export const ROOF_MANIFEST_FORMAT = 'cartographie-jdr/toits';
+
+/**
+ * Description des toits pour une table virtuelle qui sait les afficher
+ * (Eryndral) : la carte sans toits, un PNG par toit et sa place.
+ * Format documenté dans LISEZMOI.txt de l'archive et dans le dépôt.
+ */
+export function buildRoofManifest(
+  doc: MapDoc,
+  placements: RoofPlacement[],
+  opts: { ppc: number; mapImage: string; overlayImage: string },
+) {
+  return {
+    format: ROOF_MANIFEST_FORMAT,
+    version: 1,
+    map: {
+      name: doc.name,
+      image: opts.mapImage,
+      width: Math.round(doc.width * opts.ppc),
+      height: Math.round(doc.height * opts.ppc),
+      pixelsPerCell: opts.ppc,
+      cellsWide: doc.width,
+      cellsHigh: doc.height,
+      grid: doc.grid.type === 'hex' ? (doc.grid.orientation === 'pointy' ? 'hex-pointy' : 'hex-flat') : 'square',
+      cellDistance: doc.grid.cellDistance,
+      unit: doc.grid.unit,
+    },
+    overlay: opts.overlayImage,
+    roofs: placements.map((p) => ({
+      id: p.id,
+      image: p.file,
+      x: p.x,
+      y: p.y,
+      width: p.width,
+      height: p.height,
+      cells: p.cells,
+      outline: p.outline,
+      outlineCells: p.outlineCells,
+      material: p.style,
+      shape: p.shape,
+      hide: p.occlusion,
+    })),
   };
 }

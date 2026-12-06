@@ -2,7 +2,9 @@ import { ambianceCanvas, fogCanvas, glowCanvas } from './ambiance';
 import { BlurFilter, Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
 import { cutWall, hexOrientation, openingGeometry, type WallPiece } from '../model/geometry';
 import { hexGridSegments } from '../model/hex';
-import type { AssetDef, Layer, Level, MapDoc, Vec2, Wall, WallStyle } from '../model/types';
+import type { AssetDef, Layer, Level, MapDoc, Roof, Vec2, Wall, WallStyle } from '../model/types';
+import { roofRaster } from './roofDecor';
+import { roofsShown, underRoof } from '../model/roofs';
 import { assetTexture, cachedAssetTexture } from './assetTextures';
 import { drawWallDecor } from './wallDecor';
 import { drawCliff } from './cliffDecor';
@@ -49,6 +51,10 @@ export interface SceneOptions {
    * niveau, et seules les lumières l'éclairent. Défaut : non.
    */
   night?: boolean;
+  /** Toits affichés (bouton « Toits » de l'éditeur, export « avec les toits »). Défaut : oui */
+  roofs?: boolean;
+  /** Pixels par case des images de toit. Défaut : terrainPpc */
+  roofPpc?: number;
 }
 
 interface LayerNode {
@@ -62,6 +68,7 @@ interface LayerNode {
   walls?: Graphics;
   openings?: Graphics;
   objects?: Map<string, Sprite>;
+  roofs?: Map<string, { roof: Roof; ppc: number; sprite: Sprite }>;
 }
 
 let glowTexture: Texture | null = null;
@@ -133,7 +140,7 @@ export class MapScene {
   /** Halos des lumières (posées et objets lumineux) et voile de nuit */
   private lightsRoot = new Container({ label: 'lumières' });
   private last: Partial<{
-    terrain: unknown; walls: unknown; cliffs: unknown; paths: unknown; labels: unknown; openings: unknown; objects: unknown; lights: unknown; notes: unknown;
+    terrain: unknown; walls: unknown; roofs: unknown; showRoofs: boolean; roofPpc: number; cliffs: unknown; paths: unknown; labels: unknown; openings: unknown; objects: unknown; lights: unknown; notes: unknown;
     layers: unknown; decor: unknown; mode: string; night: boolean; ambient: number; notesMode: string; w: number; h: number; showGrid: boolean; gridWidth: number; gridKey: string; markers: boolean; ambiance: boolean;
   }> = {};
   private destroyed = false;
@@ -168,9 +175,20 @@ export class MapScene {
     if (L.cliffs !== level.cliffs || L.layers !== level.layers) this.drawCliffs(level);
     if (L.labels !== level.labels || L.layers !== level.layers) this.drawLabels(level);
     if (L.objects !== level.objects || L.layers !== level.layers) this.syncObjects(level, opts);
+    const showRoofs = opts.roofs !== false;
+    const roofPpc = opts.roofPpc ?? opts.terrainPpc;
+    if (L.roofs !== level.roofs || L.layers !== level.layers || L.roofPpc !== roofPpc) this.syncRoofs(level, roofPpc);
+    if (L.layers !== level.layers || modeChanged || L.showRoofs !== showRoofs) {
+      for (const layer of level.layers) {
+        if (layer.kind !== 'roofs') continue;
+        const node = this.node(layer.id);
+        if (node) node.container.visible = showRoofs && layer.visible && (opts.mode === 'gm' || layer.playerVisible);
+      }
+    }
     const night = !!opts.night;
     if (
       L.lights !== level.lights || L.objects !== level.objects || L.layers !== level.layers || L.markers !== opts.editorMarkers ||
+      L.roofs !== level.roofs || L.showRoofs !== showRoofs ||
       modeChanged || sizeChanged || L.night !== night || L.ambient !== level.ambientLight
     )
       this.drawLights(doc, level, opts);
@@ -180,7 +198,7 @@ export class MapScene {
     if (sizeChanged || L.decor !== doc.decor || (doc.decor?.legend && L.objects !== level.objects) || L.layers !== level.layers) this.drawDecor(doc, level, opts);
 
     Object.assign(L, {
-      terrain: level.terrain, walls: level.walls, cliffs: level.cliffs, paths: level.paths, labels: level.labels, openings: level.openings, objects: level.objects,
+      terrain: level.terrain, walls: level.walls, roofs: level.roofs, showRoofs, roofPpc, cliffs: level.cliffs, paths: level.paths, labels: level.labels, openings: level.openings, objects: level.objects,
       lights: level.lights, notes: level.notes, layers: level.layers, decor: doc.decor, mode: opts.mode, notesMode: opts.notes ?? 'full',
       w: doc.width, h: doc.height, showGrid: opts.showGrid, gridWidth: opts.gridWidth, gridKey: gridKey(doc), markers: opts.editorMarkers,
       ambiance: opts.ambiance, night, ambient: level.ambientLight,
@@ -488,10 +506,63 @@ export class MapScene {
     }
   }
 
+  /** Un sprite par toit ; l'image n'est repeinte que si le toit change */
+  private syncRoofs(level: Level, ppc: number) {
+    const live = new Set<string>();
+    for (const roof of level.roofs) {
+      const node = this.node(roof.layerId);
+      if (!node) continue;
+      live.add(roof.id);
+      node.roofs ??= new Map();
+      let entry = node.roofs.get(roof.id);
+      if (!entry) {
+        for (const n of this.nodes.values()) {
+          const e = n.roofs?.get(roof.id);
+          if (e) {
+            n.roofs!.delete(roof.id);
+            entry = e;
+          }
+        }
+        if (entry) node.roofs.set(roof.id, entry);
+      }
+      if (entry && entry.roof === roof && entry.ppc === ppc) {
+        if (entry.sprite.parent !== node.container) node.container.addChild(entry.sprite);
+        continue;
+      }
+      const r = roofRaster(roof, ppc);
+      // pas de cache Pixi : la même image peut revenir après un « annuler »
+      const tex = Texture.from(r.canvas, true);
+      if (entry) entry.sprite.texture.destroy(true);
+      const sprite = entry?.sprite ?? new Sprite();
+      sprite.texture = tex;
+      sprite.position.set(r.x * CELL, r.y * CELL);
+      sprite.width = r.w * CELL;
+      sprite.height = r.h * CELL;
+      node.roofs.set(roof.id, { roof, ppc, sprite });
+      if (sprite.parent !== node.container) node.container.addChild(sprite);
+    }
+    for (const node of this.nodes.values()) {
+      if (!node.roofs) continue;
+      for (const [id, e] of node.roofs) {
+        if (!live.has(id)) {
+          e.sprite.destroy({ texture: true, textureSource: true });
+          node.roofs.delete(id);
+        }
+      }
+      // ordre d'empilement = ordre du tableau
+      level.roofs.forEach((r) => {
+        const e = node.roofs!.get(r.id);
+        if (e) node.container.addChild(e.sprite);
+      });
+    }
+  }
+
   private drawLights(doc: MapDoc, level: Level, opts: SceneOptions) {
     const root = this.lightsRoot;
     root.removeChildren().forEach((c) => c.destroy({ children: true, texture: c.label === 'nuit', textureSource: c.label === 'nuit' }));
-    const spots = collectLights(level, opts.getAsset, (id) => layerShown(level.layers, id, opts.mode));
+    // sous un toit affiché, une lumière ne se voit pas (ni halo ni éclairage de nuit)
+    const covering = opts.roofs !== false ? roofsShown(level, opts.mode) : [];
+    const spots = collectLights(level, opts.getAsset, (id) => layerShown(level.layers, id, opts.mode)).filter((l) => !underRoof(covering, l.position));
     const night = !!opts.night && level.ambientLight < 0.999;
     if (night) {
       // voile de nuit : la carte de lumière, en mode produit

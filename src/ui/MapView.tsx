@@ -25,6 +25,7 @@ const HINTS: Record<string, [string, string]> = {
   terrain: ['Pinceau de terrain', 'Peins en glissant · les textures se fondent entre elles'],
   object: ['Objets', 'Clique pour poser l\'objet choisi · R tourner · F miroir · Maj = sans aimant'],
   light: ['Lumières', 'Clique pour poser une source de lumière'],
+  roof: ['Toits', 'Clique dans un bâtiment pour le couvrir · glisse pour un toit rectangulaire · décoche « Toits » en bas pour voir l\'intérieur'],
   note: ['Notes MJ', 'Clique pour poser un repère numéroté · sur un objet ou un nom de lieu, la note le suit · cachée aux joueurs'],
   pan: ['Main', 'Glisse pour déplacer la vue · molette pour zoomer'],
 };
@@ -112,6 +113,7 @@ export function MapView() {
   const showGrid = useEditor((s) => s.showGrid);
   const ambiance = useEditor((s) => s.ambiance);
   const nightPreview = useEditor((s) => s.nightPreview);
+  const showRoofs = useEditor((s) => s.showRoofs);
   const doc = useEditor((s) => s.doc);
   const status = useEditor((s) => s.status);
   const levelName = useEditor((s) => currentLevel(s).name);
@@ -204,6 +206,10 @@ export function MapView() {
         <label title="Assombrit la carte selon la lumière ambiante du niveau : seules les lumières et les objets lumineux l'éclairent">
           <input type="checkbox" aria-label="Aperçu de nuit" checked={nightPreview} onChange={(e) => set({ nightPreview: e.target.checked })} />
           Nuit
+        </label>
+        <label title="Affiche ou masque les toits pendant l'édition (masqués : on voit et on modifie l'intérieur des maisons)">
+          <input type="checkbox" aria-label="Afficher les toits" checked={showRoofs} onChange={(e) => set({ showRoofs: e.target.checked, selection: [] })} />
+          Toits
         </label>
         <span>Zoom {Math.round(zoom * 100)} %</span>
         <span>

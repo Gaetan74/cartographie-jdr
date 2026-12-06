@@ -8,7 +8,9 @@ import { importImages } from '../io/actions';
 import type { AssetCategory } from '../model/types';
 import { terrainTile } from '../render/terrainTextures';
 import { forgetAssetTexture } from '../render/assetTextures';
-import { useEditor } from '../state/store';
+import { currentLevel, useEditor } from '../state/store';
+import { ROOF_SHAPES, ROOF_STYLES } from '../model/roofs';
+import { roofAllBuildings, uncoveredBuildings } from '../tools/tools';
 import { Icon } from './icons';
 import { PrefabPanel } from './PrefabPanel';
 import { NotesPanel } from './NotesPanel';
@@ -140,6 +142,48 @@ function CliffOptions() {
       </div>
       <Slider label="Hauteur" min={0.2} max={2} step={0.1} value={height} format={(v) => `${v.toFixed(1)}`} onChange={(cliffHeight) => set({ cliffHeight })} />
       <p className="hint">Glisse pour tracer le bord du haut. La paroi tombe à droite du sens de tracé ; inverse-la avec F une fois la falaise sélectionnée. Reviens au point de départ pour fermer la boucle : un plateau (F en fait un trou).</p>
+    </div>
+  );
+}
+
+function RoofOptions() {
+  const style = useEditor((s) => s.roofStyle);
+  const shape = useEditor((s) => s.roofShape);
+  const showRoofs = useEditor((s) => s.showRoofs);
+  const uncovered = useEditor((s) => uncoveredBuildings(currentLevel(s)).length);
+  const set = useEditor.getState().set;
+  return (
+    <div className="panel-section">
+      <div className="panel-title">Toits</div>
+      <div className="segmented" role="group" aria-label="Couverture du toit" style={{ flexWrap: 'wrap' }}>
+        {ROOF_STYLES.map(({ id, name }) => (
+          <button key={id} aria-pressed={style === id} onClick={() => set({ roofStyle: id })} style={{ flex: '1 1 45%' }}>
+            {name}
+          </button>
+        ))}
+      </div>
+      <div className="segmented" role="group" aria-label="Forme du toit" style={{ marginTop: 6 }}>
+        {ROOF_SHAPES.map(({ id, name }) => (
+          <button key={id} aria-pressed={shape === id} onClick={() => set({ roofShape: id })} style={{ flex: 1 }}>
+            {name}
+          </button>
+        ))}
+      </div>
+      <label className="field">
+        <span>Afficher les toits</span>
+        <input type="checkbox" checked={showRoofs} onChange={(e) => set({ showRoofs: e.target.checked, selection: [] })} />
+      </label>
+      <button
+        style={{ marginTop: 8, width: '100%' }}
+        disabled={!uncovered}
+        onClick={() => {
+          const n = roofAllBuildings();
+          set({ status: n ? `${n} bâtiment(s) couvert(s).` : 'Tous les bâtiments ont déjà un toit.' });
+        }}
+      >
+        Couvrir tous les bâtiments{uncovered ? ` (${uncovered})` : ''}
+      </button>
+      <p className="hint">Clique dans un bâtiment fermé : le toit épouse ses murs, avec un petit débord. Ou glisse pour un toit rectangulaire. Dans Foundry, chaque toit s'efface quand un personnage entre.</p>
     </div>
   );
 }
@@ -442,6 +486,7 @@ export function LeftPanel() {
       {tool === 'path' && <PathOptions />}
       {tool === 'scatter' && <ScatterOptions />}
       {tool === 'label' && <LabelOptions />}
+      {tool === 'roof' && <RoofOptions />}
       {tool === 'prefab' ? <PrefabPanel /> : tool === 'note' ? <NotesPanel /> : <Library />}
     </aside>
   );

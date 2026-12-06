@@ -1,4 +1,5 @@
 import { normalizeNote } from './notes';
+import { normalizeRoof } from './roofs';
 import { DOC_VERSION, type GridSettings, type Layer, type LayerKind, type Level, type MapDecor, type MapDoc } from './types';
 
 let counter = 0;
@@ -15,6 +16,7 @@ export const DEFAULT_LAYERS: { kind: LayerKind; name: string; playerVisible: boo
   { kind: 'objects', name: 'Objets', playerVisible: true },
   { kind: 'lights', name: 'Lumières', playerVisible: true },
   { kind: 'walls', name: 'Murs et portes', playerVisible: true },
+  { kind: 'roofs', name: 'Toits', playerVisible: true },
   { kind: 'labels', name: 'Textes', playerVisible: true },
   { kind: 'notes', name: 'Notes MJ', playerVisible: false },
 ];
@@ -40,6 +42,7 @@ export function createLevel(name = 'Rez-de-chaussée'): Level {
     openings: [],
     objects: [],
     lights: [],
+    roofs: [],
     notes: [],
     ambientLight: 1,
   };
@@ -93,6 +96,12 @@ export function normalizeDoc(raw: unknown): MapDoc {
       const notesAt = layers.findIndex((l) => l.kind === 'notes');
       layers = notesAt < 0 ? [...layers, labels] : [...layers.slice(0, notesAt), labels, ...layers.slice(notesAt)];
     }
+    // cartes d'avant les toits : calque « Toits » juste sous les textes
+    if (!layers.some((l) => l.kind === 'roofs')) {
+      const roofs = base.layers.find((l) => l.kind === 'roofs')!;
+      const at = layers.findIndex((l) => l.kind === 'labels' || l.kind === 'notes');
+      layers = at < 0 ? [...layers, roofs] : [...layers.slice(0, at), roofs, ...layers.slice(at)];
+    }
     return {
       ...base,
       ...lv,
@@ -105,6 +114,7 @@ export function normalizeDoc(raw: unknown): MapDoc {
       openings: lv.openings ?? [],
       objects: lv.objects ?? [],
       lights: lv.lights ?? [],
+      roofs: (lv.roofs ?? []).map(normalizeRoof),
       notes: (lv.notes ?? []).map(normalizeNote),
     };
   });

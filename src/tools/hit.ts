@@ -4,6 +4,7 @@ import type { SelectionRef } from '../state/store';
 import { distanceToCliff } from '../render/cliffDecor';
 import { distanceToPath } from '../render/pathDecor';
 import { pointInLabel } from '../render/labelDecor';
+import { roofAt } from '../model/roofs';
 
 /** Le point est-il dans l'empreinte (tournée) de l'objet ? */
 export function pointInObject(o: PlacedObject, asset: AssetDef | undefined, p: Vec2): boolean {
@@ -32,6 +33,8 @@ export function hitTest(
   getAsset: (id: string) => AssetDef | undefined,
   mode: 'gm' | 'player',
   tolerance = 0.3,
+  /** Toits affichés : ils couvrent ce qui est dessous */
+  roofs = false,
 ): SelectionRef | null {
   const ok = (layerId: string) => usable(level.layers, layerId, mode);
   for (let i = level.notes.length - 1; i >= 0; i--) {
@@ -45,6 +48,10 @@ export function hitTest(
   for (let i = level.lights.length - 1; i >= 0; i--) {
     const l = level.lights[i];
     if (ok(l.layerId) && dist(l.position, p) <= Math.max(0.3, tolerance)) return { kind: 'light', id: l.id };
+  }
+  if (roofs) {
+    const r = roofAt(level.roofs, p, (x) => ok(x.layerId));
+    if (r) return { kind: 'roof', id: r.id };
   }
   for (const o of level.openings) {
     const wall = level.walls.find((w) => w.id === o.wallId);
@@ -78,7 +85,7 @@ export function hitTest(
 }
 
 /** Éléments entièrement dans un rectangle (sélection au lasso) */
-export function itemsInRect(level: Level, a: Vec2, b: Vec2, mode: 'gm' | 'player'): SelectionRef[] {
+export function itemsInRect(level: Level, a: Vec2, b: Vec2, mode: 'gm' | 'player', roofs = false): SelectionRef[] {
   const x0 = Math.min(a.x, b.x);
   const x1 = Math.max(a.x, b.x);
   const y0 = Math.min(a.y, b.y);
@@ -93,5 +100,6 @@ export function itemsInRect(level: Level, a: Vec2, b: Vec2, mode: 'gm' | 'player
   for (const l of level.labels) if (ok(l.layerId) && inside(l.position)) out.push({ kind: 'label', id: l.id });
   for (const l of level.lights) if (ok(l.layerId) && inside(l.position)) out.push({ kind: 'light', id: l.id });
   for (const n of level.notes) if (ok(n.layerId) && inside(n.position)) out.push({ kind: 'note', id: n.id });
+  if (roofs) for (const r of level.roofs) if (ok(r.layerId) && r.points.length && r.points.every(inside)) out.push({ kind: 'roof', id: r.id });
   return out;
 }

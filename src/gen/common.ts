@@ -1,7 +1,8 @@
 // Outils partagés par les générateurs : grilles, contours, peinture du sol,
 // création d'éléments éditables (murs, portes, objets…).
 import { layerOfKind, uid } from '../model/doc';
-import { TERRAIN_SUBDIV, type Level, type OpeningKind, type OpeningState, type PlacedObject, type TerrainLayer, type Vec2, type Wall, type WallStyle } from '../model/types';
+import { roofOutlineForWall } from '../model/roofs';
+import { TERRAIN_SUBDIV, type Level, type OpeningKind, type OpeningState, type PlacedObject, type Roof, type RoofShape, type RoofStyle, type TerrainLayer, type Vec2, type Wall, type WallStyle } from '../model/types';
 import { getWeight, terrainSize } from '../model/terrain';
 import { TERRAIN_CHUNK } from '../model/types';
 import { chunkKey } from '../model/terrain';
@@ -277,6 +278,13 @@ export class LevelBuilder {
     };
     this.level.walls.push(wall);
     return wall;
+  }
+
+  /** Toit qui couvre un bâtiment fermé */
+  roof(wall: Wall, style: RoofStyle, shape: RoofShape, chimney = true): Roof {
+    const roof: Roof = { id: uid('rf'), layerId: this.layer('roofs'), points: roofOutlineForWall(wall), style, shape, chimney, occlusion: 'fade' };
+    this.level.roofs.push(roof);
+    return roof;
   }
 
   opening(wall: Wall, segment: number, offset: number, width: number, kind: OpeningKind, state: OpeningState = 'closed') {

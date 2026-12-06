@@ -333,6 +333,11 @@ function buildHouse(b: LevelBuilder, rng: Rng, h: House, level: MapDoc['levels']
   const doorW = h.kind === 'grange' ? 2 : 1;
   const doorOff = Math.max(1.5, Math.min(dl - 1.5, Math.round(dl / 2 + randRange(rng, -1.2, 1.2)) + (doorW === 1 ? 0.5 : 0)));
   b.opening(wall, SEG[h.door], doorOff, doorW, 'door', 'closed');
+  // toit : choisi d'après la maison, sans puiser dans le tirage du village
+  // (une graine donnée garde le même plan qu'avant les toits)
+  const pickRoof = (Math.abs(Math.round(h.x * 7 + h.y * 13 + h.w * 3)) % 6);
+  const roofStyle = h.kind === 'chapelle' || h.kind === 'forge' ? 'slate' : h.kind === 'grange' ? 'thatch' : h.kind === 'taverne' ? 'tiles' : h.kind === 'echoppe' ? 'shingles' : (['tiles', 'thatch', 'shingles', 'tiles', 'thatch', 'slate'] as const)[pickRoof];
+  b.roof(wall, roofStyle, h.kind === 'chapelle' || pickRoof === 5 ? 'hip' : 'gable', h.kind !== 'grange');
   // segment 2 (bas) et 3 (gauche) sont parcourus à l'envers : l'offset part du coin opposé
   const doorCell = ((): [number, number] => {
     const k = Math.floor(doorOff);

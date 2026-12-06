@@ -23,7 +23,7 @@ export interface GridSettings {
   unit: 'm' | 'ft' | 'km' | 'mi';
 }
 
-export type LayerKind = 'terrain' | 'floor' | 'walls' | 'objects' | 'lights' | 'labels' | 'notes';
+export type LayerKind = 'terrain' | 'floor' | 'walls' | 'objects' | 'lights' | 'roofs' | 'labels' | 'notes';
 
 export interface Layer {
   id: string;
@@ -170,6 +170,33 @@ export interface PlacedObject {
   link?: MapLink;
 }
 
+export type RoofStyle = 'tiles' | 'thatch' | 'slate' | 'shingles';
+/** Toit à quatre pans (croupes) ou à deux pans (pignons aux deux bouts) */
+export type RoofShape = 'hip' | 'gable';
+/**
+ * Comportement du toit dans Foundry quand un jeton entre dessous :
+ * « fade » = tout le toit s'efface ; « vision » = seule la partie vue
+ * par le personnage s'efface (par une porte ou une fenêtre ouverte).
+ */
+export type RoofOcclusion = 'fade' | 'vision';
+
+/**
+ * Toit posé sur un bâtiment. Il couvre l'intérieur dans l'éditeur (bouton
+ * « Toits ») et sur l'image exportée si on le demande ; dans Foundry il
+ * devient une tuile en surplomb qui s'efface quand un personnage entre.
+ */
+export interface Roof {
+  id: string;
+  layerId: string;
+  /** Contour du toit (débord compris), en cases, polygone fermé */
+  points: Vec2[];
+  style: RoofStyle;
+  shape: RoofShape;
+  /** Cheminée sur le faîte */
+  chimney: boolean;
+  occlusion: RoofOcclusion;
+}
+
 export interface Light {
   id: string;
   layerId: string;
@@ -221,6 +248,7 @@ export interface Level {
   openings: Opening[];
   objects: PlacedObject[];
   lights: Light[];
+  roofs: Roof[];
   notes: Note[];
   /** Lumière ambiante 0 (nuit noire) – 1 (plein jour) */
   ambientLight: number;

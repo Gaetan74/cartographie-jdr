@@ -27,6 +27,7 @@ import { currentLevel, useEditor, type SelectionRef, type ToolId } from '../stat
 import { CELL } from '../render/scene';
 import { hitTest, itemsInRect } from './hit';
 import { smoothPath } from '../render/cliffDecor';
+import { buildingAt, pointInPolygon, roofAt, roofOutlineForWall } from '../model/roofs';
 
 export interface PointerInfo {
   /** Position en cases */
@@ -1012,6 +1013,125 @@ function createNoteTool(): Tool {
   };
 }
 
+
+// ─── Toits ──────────────────────────────────────────────────────────────
+/** Pose un toit ; retourne son id */
+export function addRoof(points: Vec2[]): string | null {
+  const layer = targetLayer(level(), ['roofs']);
+  if (!layer) return null;
+  const { roofStyle, roofShape } = st();
+  const id = uid('rf');
+  st().edit((lv) => {
+    lv.roofs.push({ id, layerId: layer.id, points, style: roofStyle, shape: roofShape, chimney: true, occlusion: 'fade' });
+  });
+  // on vient de poser un toit : on le montre
+  if (!st().showRoofs) st().set({ showRoofs: true });
+  return id;
+}
+
+/** Bâtiments fermés qui n'ont pas encore de toit */
+export function uncoveredBuildings(lv: Level) {
+  return lv.walls.filter((w) => {
+    if (!w.closed || w.points.length < 3) return false;
+    const inner = w.points.reduce((a, p) => ({ x: a.x + p.x / w.points.length, y: a.y + p.y / w.points.length }), { x: 0, y: 0 });
+    const probe = pointInPolygon(inner, w.points) ? inner : w.points[0];
+    return !lv.roofs.some((r) => pointInPolygon(probe, r.points));
+  });
+}
+
+/** Couvre d'un toit chaque bâtiment fermé qui n'en a pas */
+export function roofAllBuildings(): number {
+  const walls = uncoveredBuildings(level());
+  const layer = targetLayer(level(), ['roofs']);
+  if (!layer || !walls.length) return 0;
+  const { roofStyle, roofShape } = st();
+  st().edit((lv) => {
+    for (const w of walls) {
+      lv.roofs.push({ id: uid('rf'), layerId: layer.id, points: roofOutlineForWall(w), style: roofStyle, shape: roofShape, chimney: true, occlusion: 'fade' });
+    }
+  });
+  if (!st().showRoofs) st().set({ showRoofs: true });
+  return walls.length;
+}
+
+function createRoofTool(): Tool {
+  let hover: Vec2 | null = null;
+  let dragStart: Vec2 | null = null;
+  let pixel = 0.01;
+  const snapPoint = (e: PointerInfo): Vec2 => (e.shift || !st().snap ? { ...e.p } : grid().snapCorner(e.p));
+  /** Contour proposé au survol : le bâtiment sous le curseur, s'il n'a pas de toit */
+  const proposal = (p: Vec2): Vec2[] | null => {
+    const lv = level();
+    if (st().showRoofs && roofAt(lv.roofs, p)) return null;
+    const w = buildingAt(lv, p);
+    return w ? roofOutlineForWall(w) : null;
+  };
+  return {
+    id: 'roof',
+    cursor: 'crosshair',
+    down(e) {
+      pixel = e.pixel;
+      if (e.button !== 0) return;
+      dragStart = snapPoint(e);
+      hover = { ...e.p };
+    },
+    move(e) {
+      pixel = e.pixel;
+      hover = { ...e.p };
+    },
+    up(e) {
+      if (!dragStart) return;
+      const end = snapPoint(e);
+      const start = dragStart;
+      dragStart = null;
+      if (Math.abs(end.x - start.x) >= 0.5 && Math.abs(end.y - start.y) >= 0.5) {
+        const id = addRoof(rectangleRoom(start, end));
+        if (id) st().select([{ kind: 'roof', id }]);
+        return;
+      }
+      const lv = level();
+      const existing = st().showRoofs ? roofAt(lv.roofs, e.p) : null;
+      if (existing) {
+        st().select([{ kind: 'roof', id: existing.id }]);
+        return;
+      }
+      const pts = proposal(e.p);
+      if (!pts) {
+        status('Clique dans un bâtiment fermé (mur en boucle) pour le couvrir, ou glisse pour tracer un toit rectangulaire.');
+        return;
+      }
+      const id = addRoof(pts);
+      if (id) st().select([{ kind: 'roof', id }]);
+    },
+    key(e) {
+      if (e.key === 'Escape' && dragStart) {
+        dragStart = null;
+        return true;
+      }
+      return false;
+    },
+    overlay(g) {
+      const lw = 3 * pixel * CELL;
+      if (dragStart && hover) {
+        const end = grid().snapCorner(hover);
+        const b = st().snap ? end : hover;
+        if (Math.abs(b.x - dragStart.x) >= 0.5 && Math.abs(b.y - dragStart.y) >= 0.5) {
+          g.poly(rectangleRoom(dragStart, b).flatMap((p) => [W(p.x), W(p.y)]), true).fill({ color: ACCENT, alpha: 0.15 }).stroke({ width: lw, color: ACCENT });
+          return;
+        }
+      }
+      if (!hover) return;
+      const pts = proposal(hover);
+      if (pts) g.poly(pts.flatMap((p) => [W(p.x), W(p.y)]), true).fill({ color: ACCENT, alpha: 0.18 }).stroke({ width: lw, color: ACCENT });
+      else crosshair(g, hover, pixel);
+    },
+    reset() {
+      dragStart = null;
+      hover = null;
+    },
+  };
+}
+
 // ─── Sélection ──────────────────────────────────────────────────────────
 export function deleteSelection() {
   const sel = st().selection;
@@ -1025,7 +1145,9 @@ export function deleteSelection() {
   const openings = ids('opening');
   const lights = ids('light');
   const notes = ids('note');
+  const roofs = ids('roof');
   st().edit((lv) => {
+    lv.roofs = lv.roofs.filter((r) => !roofs.has(r.id));
     lv.objects = lv.objects.filter((o) => !objects.has(o.id));
     lv.walls = lv.walls.filter((w) => !walls.has(w.id));
     lv.cliffs = lv.cliffs.filter((c) => !cliffs.has(c.id));
@@ -1103,6 +1225,13 @@ export function duplicateSelection() {
           lv.labels.push({ ...JSON.parse(JSON.stringify(c)), id, position: { x: c.position.x + 1, y: c.position.y + 1 } });
           next.push({ kind: 'label', id });
         }
+      } else if (s.kind === 'roof') {
+        const r = lv.roofs.find((x) => x.id === s.id);
+        if (r) {
+          const id = uid('rf');
+          lv.roofs.push({ ...JSON.parse(JSON.stringify(r)), id, points: r.points.map((p) => ({ x: p.x + 1, y: p.y + 1 })) });
+          next.push({ kind: 'roof', id });
+        }
       } else if (s.kind === 'light') {
         const l = lv.lights.find((x) => x.id === s.id);
         if (l) {
@@ -1122,6 +1251,7 @@ export function moveSelection(dx: number, dy: number) {
   st().edit((lv) => {
     for (const o of lv.objects) if (has('object', o.id)) o.position = { x: o.position.x + dx, y: o.position.y + dy };
     for (const w of lv.walls) if (has('wall', w.id)) w.points = w.points.map((p) => ({ x: p.x + dx, y: p.y + dy }));
+    for (const r of lv.roofs) if (has('roof', r.id)) r.points = r.points.map((p) => ({ x: p.x + dx, y: p.y + dy }));
     for (const c of lv.cliffs) if (has('cliff', c.id)) c.points = c.points.map((p) => ({ x: p.x + dx, y: p.y + dy }));
     for (const c of lv.paths) if (has('path', c.id)) c.points = c.points.map((p) => ({ x: p.x + dx, y: p.y + dy }));
     for (const l of lv.labels) if (has('label', l.id)) l.position = { x: l.position.x + dx, y: l.position.y + dy };
@@ -1141,7 +1271,7 @@ function createSelectTool(): Tool {
     down(e) {
       pixel = e.pixel;
       const lv = level();
-      const hit = hitTest(lv, e.p, getAsset, st().viewMode, 6 * e.pixel + 0.1);
+      const hit = hitTest(lv, e.p, getAsset, st().viewMode, 6 * e.pixel + 0.1, st().showRoofs);
       const sel = st().selection;
       if (hit) {
         const already = sel.some((s) => s.kind === hit.kind && s.id === hit.id);
@@ -1205,6 +1335,10 @@ function createSelectTool(): Tool {
           const b = base.walls.find((x) => x.id === w.id);
           if (b && has('wall', w.id)) w.points = b.points.map((p) => ({ x: p.x + dx, y: p.y + dy }));
         }
+        for (const r of lv.roofs) {
+          const b = base.roofs.find((x) => x.id === r.id);
+          if (b && has('roof', r.id)) r.points = b.points.map((p) => ({ x: p.x + dx, y: p.y + dy }));
+        }
         for (const c of lv.cliffs) {
           const b = base.cliffs.find((x) => x.id === c.id);
           if (b && has('cliff', c.id)) c.points = b.points.map((p) => ({ x: p.x + dx, y: p.y + dy }));
@@ -1243,7 +1377,7 @@ function createSelectTool(): Tool {
     },
     up(e) {
       if (marquee) {
-        const found = itemsInRect(level(), marquee.a, marquee.b, st().viewMode);
+        const found = itemsInRect(level(), marquee.a, marquee.b, st().viewMode, st().showRoofs);
         if (dist(marquee.a, marquee.b) > 3 * e.pixel) {
           const cur = e.shift ? st().selection : [];
           st().select([...cur, ...found.filter((f) => !cur.some((c) => c.kind === f.kind && c.id === f.id))]);
@@ -1346,6 +1480,11 @@ function createSelectTool(): Tool {
           if (!l) continue;
           g.circle(W(l.position.x), W(l.position.y), W(l.brightRadius)).stroke({ width: lw, color: ACCENT, alpha: 0.9 });
           g.circle(W(l.position.x), W(l.position.y), W(l.dimRadius)).stroke({ width: lw, color: ACCENT, alpha: 0.4 });
+        } else if (s.kind === 'roof') {
+          const r = lv.roofs.find((x) => x.id === s.id);
+          if (!r) continue;
+          g.poly(r.points.flatMap((p) => [W(p.x), W(p.y)]), true).stroke({ width: lw * 1.5, color: ACCENT });
+          for (const p of r.points) g.circle(W(p.x), W(p.y), 5 * pixel * CELL).fill(ACCENT);
         } else if (s.kind === 'note') {
           const n = lv.notes.find((x) => x.id === s.id);
           if (n) g.circle(W(n.position.x), W(n.position.y), 22).stroke({ width: lw, color: ACCENT });
@@ -1380,6 +1519,7 @@ export function createTools(): Record<Exclude<ToolId, 'pan'>, Tool> {
     object: createObjectTool(),
     prefab: createPrefabTool(),
     light: createLightTool(),
+    roof: createRoofTool(),
     note: createNoteTool(),
   };
 }
