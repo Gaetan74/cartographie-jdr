@@ -1,6 +1,6 @@
 import { normalizeNote } from './notes';
 import { normalizeRoof } from './roofs';
-import { DOC_VERSION, type GridSettings, type Layer, type LayerKind, type Level, type MapDecor, type MapDoc } from './types';
+import { DOC_VERSION, type GridSettings, type Layer, type LayerKind, type Level, type MapDecor, type MapDoc, type MapTarget } from './types';
 
 let counter = 0;
 export function uid(prefix = ''): string {
@@ -48,7 +48,7 @@ export function createLevel(name = 'Rez-de-chaussée'): Level {
   };
 }
 
-export function createDoc(opts: { name?: string; width?: number; height?: number } = {}): MapDoc {
+export function createDoc(opts: { name?: string; width?: number; height?: number; target?: MapTarget } = {}): MapDoc {
   const now = Date.now();
   return {
     version: DOC_VERSION,
@@ -56,6 +56,7 @@ export function createDoc(opts: { name?: string; width?: number; height?: number
     name: opts.name ?? 'Nouvelle carte',
     width: opts.width ?? 30,
     height: opts.height ?? 20,
+    ...(opts.target ? { target: opts.target } : {}),
     grid: { type: 'square', cellDistance: 1.5, unit: 'm' },
     levels: [createLevel()],
     createdAt: now,
@@ -124,6 +125,7 @@ export function normalizeDoc(raw: unknown): MapDoc {
     name: d.name ?? 'Carte',
     width: d.width,
     height: d.height,
+    ...(d.target === 'eryndral' || d.target === 'other' ? { target: d.target } : {}),
     grid: d.grid ?? { type: 'square', cellDistance: 1.5, unit: 'm' },
     ...(d.decor ? { decor: d.decor } : {}),
     levels,

@@ -44,6 +44,7 @@ test('atlas : relier un village et une grotte, entrer, remonter, vue joueur, fic
   await page.locator('.dialog').getByRole('textbox', { name: 'Nom', exact: true }).fill("Royaume d'Eryn");
   await page.getByLabel('Largeur (cases)').fill('30');
   await page.getByLabel('Hauteur (cases)').fill('20');
+  await page.getByRole('group', { name: 'Pour quelle table virtuelle ?' }).getByRole('button', { name: /^Autre/ }).click();
   await page.getByRole('button', { name: 'Créer la carte' }).click();
   await expect(page.locator('.dialog')).toHaveCount(0, { timeout: 60_000 });
   const region = await docInfo(page);

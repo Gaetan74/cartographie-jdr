@@ -1,7 +1,8 @@
 import { generateMap, type GenOptions } from '../gen';
 import { collectAtlas, remapAtlas, seedFromName, type LinkedKind, type LinkedMapKind } from '../model/atlas';
 import { REGION_DECOR, createDoc, uid, withGridChoice, type GridChoice } from '../model/doc';
-import type { AssetDef, MapDoc } from '../model/types';
+import type { AssetDef, MapDoc, MapTarget } from '../model/types';
+import { clampSize } from '../model/target';
 import { useEditor } from '../state/store';
 import { downloadBlob, packCarte, safeFileName, unpackCarte, usedAssetIds, type PackedAsset } from './carteFile';
 import { db, getAllMaps, getMap, getUserAssetBlob, loadUserAssets, putUserAsset, saveMap } from './db';
@@ -15,10 +16,12 @@ interface BlankOptions {
   base: string;
   region?: boolean;
   grid?: GridChoice;
+  target?: MapTarget;
 }
 
 function blankDoc(opts: BlankOptions): MapDoc {
-  const doc = createDoc({ name: opts.name, width: opts.width, height: opts.height });
+  const [width, height] = clampSize(opts.width, opts.height, opts.target);
+  const doc = createDoc({ name: opts.name, width, height, target: opts.target });
   doc.levels[0].terrain.baseTextureId = opts.base;
   if (opts.region) {
     // carte de région : une case = 5 km, pas de grille de combat, outils de région en tête
@@ -106,9 +109,10 @@ export async function createLinkedMap(target: { kind: LinkedKind; id: string }, 
   const parent = st().doc;
   let child: MapDoc;
   if (opts.kind === 'blank') {
-    child = blankDoc({ name: opts.name, width: 30, height: 20, base: 'grass' });
+    // une carte de détail vise la même table virtuelle que sa carte parente
+    child = blankDoc({ name: opts.name, width: 30, height: 20, base: 'grass', target: parent.target });
   } else {
-    child = generateMap({ kind: opts.kind, seed: opts.seed || seedFromName(opts.name), size: opts.size ?? 'medium', density: 1, grid: parent.grid.type === 'hex' && opts.kind === 'region' ? (parent.grid.orientation === 'pointy' ? 'hex-pointy' : 'hex-flat') : undefined });
+    child = generateMap({ kind: opts.kind, seed: opts.seed || seedFromName(opts.name), size: opts.size ?? 'medium', density: 1, target: parent.target, grid: parent.grid.type === 'hex' && opts.kind === 'region' ? (parent.grid.orientation === 'pointy' ? 'hex-pointy' : 'hex-flat') : undefined });
     child = { ...child, name: opts.name };
   }
   child = { ...child, parentId: parent.id };

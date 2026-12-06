@@ -1,5 +1,6 @@
 // Point d'entrée de la génération procédurale.
-import type { MapDoc } from '../model/types';
+import type { MapDoc, MapTarget } from '../model/types';
+import { maxCells } from '../model/target';
 import type { GridChoice } from '../model/doc';
 import { generateCave, generateDungeon } from './dungeon';
 import { generateRegion, type RegionShape } from './region';
@@ -20,6 +21,8 @@ export interface GenOptions {
   shape?: RegionShape;
   /** Région : grille hexagonale (un terrain et un symbole par hexagone) */
   grid?: GridChoice;
+  /** Table virtuelle visée : Eryndral borne la carte à 60 × 60 cases */
+  target?: MapTarget;
 }
 
 export const GEN_KINDS: { id: GenKind; name: string; hint: string }[] = [
@@ -36,17 +39,27 @@ export const GEN_SIZES: Record<GenKind, Record<GenSize, [number, number]>> = {
   region: { small: [48, 32], medium: [64, 44], large: [84, 58] },
 };
 
+/** Taille générée (en cases), bornée par la cible de la carte */
+export function genSize(kind: GenKind, size: GenSize, target?: MapTarget): [number, number] {
+  const [w, h] = GEN_SIZES[kind][size];
+  const m = maxCells(target);
+  return [Math.min(w, m), Math.min(h, m)];
+}
+
 export function generateMap(opts: GenOptions): MapDoc {
-  const [width, height] = GEN_SIZES[opts.kind][opts.size];
+  const [width, height] = genSize(opts.kind, opts.size, opts.target);
   const base = { seed: opts.seed, width, height, density: opts.density };
-  switch (opts.kind) {
-    case 'dungeon':
-      return generateDungeon(base);
-    case 'cave':
-      return generateCave(base);
-    case 'village':
-      return generateVillage({ ...base, river: opts.river ?? true });
-    case 'region':
-      return generateRegion({ ...base, shape: opts.shape ?? 'continent', grid: opts.grid ?? 'square' });
-  }
+  const doc = (() => {
+    switch (opts.kind) {
+      case 'dungeon':
+        return generateDungeon(base);
+      case 'cave':
+        return generateCave(base);
+      case 'village':
+        return generateVillage({ ...base, river: opts.river ?? true });
+      case 'region':
+        return generateRegion({ ...base, shape: opts.shape ?? 'continent', grid: opts.grid ?? 'square' });
+    }
+  })();
+  return opts.target ? { ...doc, target: opts.target } : doc;
 }

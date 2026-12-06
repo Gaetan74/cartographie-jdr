@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { TERRAIN_TEXTURES } from '../assets/builtin';
-import { GEN_KINDS, GEN_SIZES, type GenKind, type GenOptions, type GenSize } from '../gen';
+import { GEN_KINDS, genSize, type GenKind, type GenOptions, type GenSize } from '../gen';
 import { randomSeedText } from '../gen/random';
 import { REGION_SHAPES, type RegionShape } from '../gen/region';
 import { GRID_CHOICES, type GridChoice } from '../model/doc';
@@ -17,6 +17,28 @@ import { Icon } from './icons';
 import { savePrefabFromSelection } from '../io/prefabs';
 import { PREFAB_CATEGORY_LABELS, type PrefabCategory } from '../model/prefab';
 import { editorRef } from './MapView';
+import { ERYNDRAL_MAX_CELLS, MAP_MAX_CELLS, MAP_MIN_CELLS, TARGET_CHOICES, fitsTarget, maxCells, targetOf } from '../model/target';
+import type { MapTarget } from '../model/types';
+
+/** « Pour quelle table virtuelle ? » : demandé à chaque nouvelle carte */
+export function TargetChoice({ value, onChange }: { value: MapTarget | null; onChange: (t: MapTarget) => void }) {
+  const hint = TARGET_CHOICES.find((t) => t.id === value)?.hint;
+  return (
+    <div className="target-choice">
+      <div className="field-label" id="target-label">
+        Pour quelle table virtuelle ?
+      </div>
+      <div className="segmented" role="group" aria-labelledby="target-label">
+        {TARGET_CHOICES.map((t) => (
+          <button key={t.id} aria-pressed={value === t.id} onClick={() => onChange(t.id)} style={{ flex: 1 }}>
+            {t.name}
+          </button>
+        ))}
+      </div>
+      <p className="hint">{hint ?? 'Choisis d’abord la table virtuelle : Eryndral limite la carte à 60 × 60 cases.'}</p>
+    </div>
+  );
+}
 
 export function Dialog({ title, onClose, children, labelledBy = 'dlg-title' }: { title: string; onClose: () => void; children: React.ReactNode; labelledBy?: string }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -48,7 +70,15 @@ export function NewMapDialog({ onClose }: { onClose: () => void }) {
   const [height, setHeight] = useState(20);
   const [base, setBase] = useState('grass');
   const [grid, setGrid] = useState<GridChoice>('square');
-  const valid = width >= 4 && height >= 4 && width <= 200 && height <= 200;
+  const [target, setTarget] = useState<MapTarget | null>(null);
+  const max = maxCells(target ?? 'other');
+  const valid = !!target && width >= MAP_MIN_CELLS && height >= MAP_MIN_CELLS && width <= max && height <= max;
+  const pickTarget = (t: MapTarget) => {
+    setTarget(t);
+    const m = maxCells(t);
+    setWidth((w) => Math.min(w, m));
+    setHeight((h) => Math.min(h, m));
+  };
   const pickKind = (k: 'battle' | 'region') => {
     setKind(k);
     if (k === 'region') {
@@ -65,6 +95,7 @@ export function NewMapDialog({ onClose }: { onClose: () => void }) {
   };
   return (
     <Dialog title="Nouvelle carte" onClose={onClose}>
+      <TargetChoice value={target} onChange={pickTarget} />
       <div className="segmented" role="group" aria-label="Type de carte">
         <button aria-pressed={kind === 'battle'} onClick={() => pickKind('battle')} style={{ flex: 1 }}>
           Carte de combat
@@ -84,11 +115,11 @@ export function NewMapDialog({ onClose }: { onClose: () => void }) {
       </label>
       <label className="field">
         <span>Largeur (cases)</span>
-        <input type="number" min={4} max={200} value={width} onChange={(e) => setWidth(Number(e.target.value))} />
+        <input type="number" aria-label="Largeur (cases)" min={MAP_MIN_CELLS} max={max} value={width} onChange={(e) => setWidth(Number(e.target.value))} />
       </label>
       <label className="field">
         <span>Hauteur (cases)</span>
-        <input type="number" min={4} max={200} value={height} onChange={(e) => setHeight(Number(e.target.value))} />
+        <input type="number" aria-label="Hauteur (cases)" min={MAP_MIN_CELLS} max={max} value={height} onChange={(e) => setHeight(Number(e.target.value))} />
       </label>
       <label className="field">
         <span>Grille</span>
@@ -110,7 +141,13 @@ export function NewMapDialog({ onClose }: { onClose: () => void }) {
           ))}
         </select>
       </label>
-      {!valid && <div className="callout error">La carte doit faire entre 4 et 200 cases de côté.</div>}
+      {target && !valid && (
+        <div className="callout error">
+          {target === 'eryndral'
+            ? `Pour Eryndral, la carte fait entre ${MAP_MIN_CELLS} et ${ERYNDRAL_MAX_CELLS} cases de côté.`
+            : `La carte doit faire entre ${MAP_MIN_CELLS} et ${MAP_MAX_CELLS} cases de côté.`}
+        </div>
+      )}
       <p className="hint">La carte actuelle reste enregistrée dans ton navigateur : tu la retrouves dans Fichier › Ouvrir.</p>
       <div className="dialog-actions">
         <button className="secondary" onClick={onClose}>
@@ -120,7 +157,8 @@ export function NewMapDialog({ onClose }: { onClose: () => void }) {
           className="primary"
           disabled={!valid}
           onClick={async () => {
-            await newMap({ name: name.trim() || 'Nouvelle carte', width, height, base, region: kind === 'region', grid });
+            if (!target) return;
+            await newMap({ name: name.trim() || 'Nouvelle carte', width, height, base, region: kind === 'region', grid, target });
             onClose();
           }}
         >
@@ -135,16 +173,15 @@ export function NewMapDialog({ onClose }: { onClose: () => void }) {
 let lastGen: GenOptions = { kind: 'dungeon', seed: randomSeedText(), size: 'medium', density: 1, river: true, shape: 'continent' };
 
 export function GenerateDialog({ onClose }: { onClose: () => void }) {
-  const [o, setO] = useState<GenOptions>(lastGen);
+  const [o, setO] = useState<GenOptions>({ ...lastGen, target: undefined });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const up = (patch: Partial<GenOptions>) => setO((cur) => ({ ...cur, ...patch }));
   const kind = GEN_KINDS.find((k) => k.id === o.kind)!;
-  const sizes = GEN_SIZES[o.kind];
   const unit = o.kind === 'region' ? 'km' : 'm';
   const cell = o.kind === 'region' ? 5 : 1.5;
   const sizeLabel = (s: GenSize) => {
-    const [w, h] = sizes[s];
+    const [w, h] = genSize(o.kind, s, o.target);
     const name = s === 'small' ? 'Petite' : s === 'medium' ? 'Moyenne' : 'Grande';
     return `${name} — ${w} × ${h} cases (${Math.round(w * cell)} × ${Math.round(h * cell)} ${unit})`;
   };
@@ -168,6 +205,7 @@ export function GenerateDialog({ onClose }: { onClose: () => void }) {
   };
   return (
     <Dialog title="Générer une carte" onClose={onClose}>
+      <TargetChoice value={o.target ?? null} onChange={(t) => up({ target: t })} />
       <div className="segmented" role="group" aria-label="Type de carte à générer">
         {GEN_KINDS.map((k) => (
           <button key={k.id} aria-pressed={o.kind === k.id} onClick={() => up({ kind: k.id as GenKind })} style={{ flex: 1 }}>
@@ -246,7 +284,7 @@ export function GenerateDialog({ onClose }: { onClose: () => void }) {
         <button className="secondary" onClick={onClose}>
           Annuler
         </button>
-        <button className="primary" disabled={busy} onClick={run}>
+        <button className="primary" disabled={busy || !o.target} onClick={run}>
           {busy ? 'Génération…' : 'Générer la carte'}
         </button>
       </div>
@@ -363,7 +401,11 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
   const [error, setError] = useState('');
   const set = (o: Partial<ImageExportOptions>) => setOpts((p) => ({ ...p, ...o }));
   const size = exportSize(doc, opts.ppc);
-  const sizeError = checkExportSize(doc, opts.ppc);
+  const eryndralError =
+    (preset === 'eryndral' || targetOf(doc) === 'eryndral') && !fitsTarget(doc, 'eryndral')
+      ? `Eryndral prend ${ERYNDRAL_MAX_CELLS} × ${ERYNDRAL_MAX_CELLS} cases au plus, et cette carte en fait ${doc.width} × ${doc.height}. Dans le panneau de droite (rien de sélectionné), « Table virtuelle » › Eryndral permet de la recadrer.`
+      : null;
+  const sizeError = eryndralError ?? checkExportSize(doc, opts.ppc);
   const vtt = preset === 'dd2vtt' || preset === 'foundry';
   const docGrid = useEditor((s) => s.doc.grid);
   const hexName = docGrid.type === 'hex' ? (docGrid.orientation === 'pointy' ? 'hexagones pointe en haut' : 'hexagones à plat') : null;
