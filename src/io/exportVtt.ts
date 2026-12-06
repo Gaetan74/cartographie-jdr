@@ -1,10 +1,12 @@
 // Fichiers d'export pour tables virtuelles (partie navigateur).
 import JSZip from 'jszip';
 import type { Renderer } from 'pixi.js';
-import type { Level, MapDoc } from '../model/types';
+import type { Level, MapDoc, Roof } from '../model/types';
+import { roofsShown } from '../model/roofs';
+import { roofImageAt } from '../render/roofDecor';
 import { getAsset } from '../state/assets';
 import { exportLevelImage, type ImageExportOptions } from './exportImage';
-import { buildDd2vtt, buildFoundryScene, collectVttData } from './vttExport';
+import { buildDd2vtt, buildFoundryScene, buildRoofManifest, collectVttData, roofPlacements, type RoofPlacement } from './vttExport';
 import { buildFoundryNotes, foundryNotesMacro } from './foundryNotes';
 
 /** Nom de fichier sans espaces ni accents (chemins Foundry, URL) */
@@ -28,7 +30,41 @@ function blobToBase64(blob: Blob): Promise<string> {
   });
 }
 
-type ImgOpts = Omit<ImageExportOptions, 'grid' | 'mode' | 'notes'>;
+type ImgOpts = Omit<ImageExportOptions, 'grid' | 'mode' | 'notes' | 'roofs'>;
+
+function canvasBlob(c: HTMLCanvasElement, mime = 'image/png', quality?: number): Promise<Blob> {
+  return new Promise((resolve, reject) =>
+    c.toBlob((b) => (b ? resolve(b) : reject(new Error("Le navigateur n'a pas pu créer l'image d'un toit."))), mime, quality),
+  );
+}
+
+/** Toits visibles des joueurs, chacun en PNG transparent à la résolution de l'export */
+async function roofFiles(level: Level, ppc: number, fileOf: (i: number, r: Roof) => string) {
+  const roofs = roofsShown(level, 'player').filter((r) => r.points.length >= 3);
+  const placements = roofPlacements(roofs, ppc, fileOf);
+  const files: { placement: RoofPlacement; canvas: HTMLCanvasElement; blob: Blob }[] = [];
+  for (let i = 0; i < roofs.length; i++) {
+    const canvas = roofImageAt(roofs[i], ppc);
+    files.push({ placement: placements[i], canvas, blob: await canvasBlob(canvas) });
+  }
+  return files;
+}
+
+/** Tous les toits sur une image transparente de la taille de la carte */
+async function roofOverlay(doc: MapDoc, files: Awaited<ReturnType<typeof roofFiles>>, ppc: number): Promise<Blob> {
+  const c = document.createElement('canvas');
+  c.width = Math.round(doc.width * ppc);
+  c.height = Math.round(doc.height * ppc);
+  const ctx = c.getContext('2d')!;
+  for (const f of files) ctx.drawImage(f.canvas, f.placement.x, f.placement.y);
+  return canvasBlob(c);
+}
+
+/** Image transparente de tous les toits (à poser au-dessus de la carte, par ex. dans Roll20) */
+export async function exportRoofOverlay(doc: MapDoc, level: Level, ppc: number) {
+  const files = await roofFiles(level, ppc, (i) => `toit-${i + 1}.png`);
+  return { blob: await roofOverlay(doc, files, ppc), filename: `${slug(doc.name)}-toits.png`, count: files.length };
+}
 
 /** Universal VTT : un seul fichier JSON avec l'image en base64 */
 export async function exportDd2vtt(renderer: Renderer, doc: MapDoc, level: Level, opts: ImgOpts) {
@@ -44,7 +80,17 @@ export async function exportDd2vtt(renderer: Renderer, doc: MapDoc, level: Level
 
 export const FOUNDRY_FOLDER = 'cartographie-jdr';
 
-export function foundryReadme(sceneFile: string, imagePath: string, hex?: 'pointy' | 'flat', notes?: { macroFile: string; count: number }) {
+export function foundryReadme(sceneFile: string, imagePath: string, hex?: 'pointy' | 'flat', notes?: { macroFile: string; count: number }, roofs = 0) {
+  const roofNote = roofs
+    ? `
+Toits (${roofs}) : chaque toit est une tuile « en surplomb » (onglet Tuiles,
+calque du dessus). Quand un personnage entre dans la maison, son toit
+s'efface ; il revient quand il ressort. Le MJ voit les toits en
+transparence. Pour qu'un toit reste affiché, ouvre la tuile, onglet
+« Surplomb », et mets l'occlusion sur « Aucune ». Les images des toits sont
+dans le dossier « ${FOUNDRY_FOLDER} » avec la carte : copie-le en entier.
+`
+    : '';
   const hexNote = hex
     ? `
 Grille hexagonale : la scène est réglée en hexagones ${hex === 'pointy' ? 'pointe en haut, lignes impaires décalées (« Hexagonal Rows - Odd »)' : 'à plat, colonnes impaires décalées (« Hexagonal Columns - Odd »)'}.
@@ -80,19 +126,22 @@ dans la configuration de la scène que le décalage de la grille est à 0.
 ${notesStep}
 Astuce : si l'image n'apparaît pas, vérifie son chemin dans la configuration
 de la scène (onglet Fond).
-${hexNote}`;
+${roofNote}${hexNote}`;
 }
 
 /** Scène Foundry : archive ZIP avec l'image, le JSON de scène et un mode d'emploi */
-export async function exportFoundry(renderer: Renderer, doc: MapDoc, level: Level, opts: ImgOpts & { withNotes?: boolean }) {
-  const image = await exportLevelImage(renderer, doc, level, { ...opts, grid: false, mode: 'player', night: false });
+export async function exportFoundry(renderer: Renderer, doc: MapDoc, level: Level, opts: ImgOpts & { withNotes?: boolean; withRoofs?: boolean }) {
+  // la carte part sans toits : ils deviennent des tuiles qui s'effacent
+  const image = await exportLevelImage(renderer, doc, level, { ...opts, grid: false, mode: 'player', night: false, roofs: false });
   const base = slug(doc.name);
   const imagePath = `${FOUNDRY_FOLDER}/${base}.${opts.format}`;
   const data = collectVttData(level, getAsset, { mode: 'player' });
-  const scene = buildFoundryScene(doc, data, { ppc: opts.ppc, imagePath, ambientLight: level.ambientLight });
+  const roofs = opts.withRoofs === false ? [] : await roofFiles(level, opts.ppc, (i) => `${FOUNDRY_FOLDER}/${base}-toits/toit-${String(i + 1).padStart(2, '0')}.png`);
+  const scene = buildFoundryScene(doc, data, { ppc: opts.ppc, imagePath, ambientLight: level.ambientLight, roofs: roofs.map((r) => r.placement) });
   const sceneFile = `fvtt-Scene-${base}.json`;
   const zip = new JSZip();
   zip.file(imagePath, image);
+  for (const r of roofs) zip.file(r.placement.file, r.blob);
   zip.file(sceneFile, JSON.stringify(scene, null, 2));
   const notes = opts.withNotes === false ? null : buildFoundryNotes(doc, level, { ppc: opts.ppc });
   const macroFile = `macro-notes-mj-${base}.js`;
@@ -103,12 +152,100 @@ export async function exportFoundry(renderer: Renderer, doc: MapDoc, level: Leve
   }
   zip.file(
     'LISEZMOI.txt',
-    foundryReadme(sceneFile, imagePath, doc.grid.type === 'hex' ? (doc.grid.orientation === 'pointy' ? 'pointy' : 'flat') : undefined, notes ? { macroFile, count: notes.notes.length } : undefined),
+    foundryReadme(
+      sceneFile,
+      imagePath,
+      doc.grid.type === 'hex' ? (doc.grid.orientation === 'pointy' ? 'pointy' : 'flat') : undefined,
+      notes ? { macroFile, count: notes.notes.length } : undefined,
+      roofs.length,
+    ),
   );
   return {
     blob: await zip.generateAsync({ type: 'blob' }),
     filename: `${base}-foundry.zip`,
     data,
     notes: notes?.notes.length ?? 0,
+    roofs: roofs.length,
   };
+}
+
+/**
+ * Carte sans toits + toits séparés, pour une table virtuelle qui sait les
+ * afficher et les effacer elle-même (Eryndral). Archive ZIP :
+ *   carte.png (ou .webp)  la carte, sans les toits
+ *   toits/toit-01.png …   un PNG transparent par toit, ombre comprise
+ *   toits.png             tous les toits sur une image de la taille de la carte
+ *   toits.json            place et contour de chaque toit (voir LISEZMOI.txt)
+ */
+export async function exportRoofPack(renderer: Renderer, doc: MapDoc, level: Level, opts: ImgOpts & Pick<ImageExportOptions, 'grid' | 'mode'>) {
+  const map = await exportLevelImage(renderer, doc, level, { ...opts, roofs: false });
+  const mapImage = `carte.${opts.format}`;
+  const files = await roofFiles(level, opts.ppc, (i) => `toits/toit-${String(i + 1).padStart(2, '0')}.png`);
+  const manifest = buildRoofManifest(doc, files.map((f) => f.placement), { ppc: opts.ppc, mapImage, overlayImage: 'toits.png' });
+  const zip = new JSZip();
+  zip.file(mapImage, map);
+  for (const f of files) zip.file(f.placement.file, f.blob);
+  zip.file('toits.png', await roofOverlay(doc, files, opts.ppc));
+  zip.file('toits.json', JSON.stringify(manifest, null, 2));
+  zip.file('LISEZMOI.txt', roofPackReadme(opts.ppc, files.length));
+  return { blob: await zip.generateAsync({ type: 'blob' }), filename: `${slug(doc.name)}-toits-separes.zip`, count: files.length };
+}
+
+export function roofPackReadme(ppc: number, count: number) {
+  return `Carte et toits séparés (Cartographie JDR)
+=========================================
+
+carte.*         La carte, SANS les toits : l'intérieur des maisons est visible.
+                1 case = ${ppc} px. Aucune grille n'est dessinée.
+toits.png       Tous les toits (${count}) sur une image transparente de la
+                même taille que la carte : à poser par-dessus, au pixel près.
+toits/          Un PNG transparent par toit, ombre portée comprise.
+toits.json      Où poser chaque toit, et son contour exact.
+
+Format de toits.json (version 1)
+--------------------------------
+{
+  "format": "cartographie-jdr/toits",
+  "version": 1,
+  "map": {
+    "image": "carte.png",        image de la carte, sans toits
+    "width": 3000, "height": 2000,   taille de l'image, en pixels
+    "pixelsPerCell": ${ppc},          pixels par case (ou par hexagone)
+    "cellsWide": 30, "cellsHigh": 20,
+    "grid": "square" | "hex-flat" | "hex-pointy",
+    "cellDistance": 1.5, "unit": "m" | "ft" | "km" | "mi"
+  },
+  "overlay": "toits.png",        tous les toits sur une seule image
+  "roofs": [
+    {
+      "id": "…",                 identifiant stable du toit
+      "image": "toits/toit-01.png",
+      "x": 120, "y": 80,          coin haut-gauche de l'image sur la carte,
+                                  en pixels (peut être négatif au bord)
+      "width": 650, "height": 540, taille de l'image, en pixels (dessin 1:1)
+      "cells": { "x", "y", "width", "height" }   le même cadre, en cases
+      "outline": [[x, y], …],    contour exact du toit (polygone fermé, sans
+                                  l'ombre), en pixels de la carte
+      "outlineCells": [[x, y], …], le même contour, en cases
+      "material": "tiles" | "thatch" | "slate" | "shingles",
+      "shape": "hip" | "gable",
+      "hide": "fade" | "vision"
+    }
+  ]
+}
+
+Pour afficher les toits dans une table virtuelle
+------------------------------------------------
+1. Dessine la carte, puis chaque image de toit à (x, y), en taille
+   (width, height), dans l'ordre de la liste (le dernier est au-dessus).
+2. Un jeton est « sous un toit » si son centre est dans le polygone
+   « outline » (test du point dans le polygone ; les coordonnées sont celles
+   de l'image de la carte). Ne te sers pas du rectangle de l'image : il
+   contient aussi l'ombre, qui déborde sur la rue.
+3. "hide": "fade"   -> le toit s'efface entièrement tant qu'un jeton (de
+                        joueur) est dessous, et revient quand il ressort.
+   "hide": "vision" -> idem, mais Foundry n'efface que la partie que le
+                        personnage voit ; à défaut, traite-le comme "fade".
+4. Le MJ peut voir les toits en transparence (par exemple à 30 %).
+`;
 }

@@ -7,6 +7,7 @@ import { labelFontsReady } from '../render/labelDecor';
 import { composeTerrain } from '../render/terrainCompose';
 import { lightmapCanvas } from '../render/lighting';
 import { collectLights, layerShown } from '../model/lights';
+import { roofsShown, underRoof } from '../model/roofs';
 import { ambianceCanvas, fogCanvas, glowCanvas } from '../render/ambiance';
 
 export interface ImageExportOptions {
@@ -31,6 +32,11 @@ export interface ImageExportOptions {
    * virtuelles gèrent elles-mêmes la nuit).
    */
   night?: boolean;
+  /**
+   * Toits peints sur l'image. Défaut : non (les exports pour tables
+   * virtuelles livrent les toits à part, pour qu'ils puissent s'effacer).
+   */
+  roofs?: boolean;
 }
 
 /** Taille maximale d'image acceptée par les navigateurs (côté et surface) */
@@ -98,6 +104,8 @@ export async function exportLevelImage(
     // fusion (produit, écran) n'ont de sens qu'au-dessus du terrain, absent
     // du rendu Pixi d'export
     ambiance: false,
+    roofs: !!opts.roofs,
+    roofPpc: opts.ppc,
     terrainPpc: opts.ppc,
     getAsset,
   });
@@ -131,7 +139,8 @@ export async function exportLevelImage(
   }
 
   if (opts.night && level.ambientLight < 0.999) {
-    const spots = collectLights(level, getAsset, (id) => layerShown(level.layers, id, opts.mode));
+    const covering = opts.roofs ? roofsShown(level, opts.mode) : [];
+    const spots = collectLights(level, getAsset, (id) => layerShown(level.layers, id, opts.mode)).filter((l) => !underRoof(covering, l.position));
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
     ctx.globalCompositeOperation = 'multiply';

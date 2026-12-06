@@ -1,6 +1,7 @@
 import type { Draft } from 'immer';
-import type { CliffStyle, FrameStyle, GridSettings, LabelStyle, MapDecor, Level, OpeningKind, OpeningState, PathKind, WallStyle } from '../model/types';
+import type { RoofOcclusion, RoofShape, RoofStyle, CliffStyle, FrameStyle, GridSettings, LabelStyle, MapDecor, Level, OpeningKind, OpeningState, PathKind, WallStyle } from '../model/types';
 import { LABEL_STYLE_NAMES } from '../render/labelDecor';
+import { ROOF_SHAPES, ROOF_STYLES } from '../model/roofs';
 import { getAsset } from '../state/assets';
 import { collectLights, lightPresetFor } from '../model/lights';
 import { BorderColors } from './LeftPanel';
@@ -28,6 +29,8 @@ function countFor(level: Level, layerId: string, kind: string): number {
       return level.labels.filter((l) => l.layerId === layerId).length;
     case 'lights':
       return level.lights.filter((l) => l.layerId === layerId).length;
+    case 'roofs':
+      return level.roofs.filter((r) => r.layerId === layerId).length;
     case 'notes':
       return level.notes.filter((n) => n.layerId === layerId).length;
     default:
@@ -193,6 +196,46 @@ function Properties() {
           <input type="checkbox" checked={w.blocksMovement} onChange={(e) => up((x) => void (x.blocksMovement = e.target.checked))} />
         </Field>
         <p className="hint">{w.points.length} points · {level.openings.filter((o) => o.wallId === w.id).length} ouverture(s)</p>
+        {remove}
+      </div>
+    );
+  }
+
+  if (sel.kind === 'roof') {
+    const r = level.roofs.find((x) => x.id === sel.id);
+    if (!r) return null;
+    const up = (fn: (x: Draft<Level>['roofs'][number]) => void) =>
+      edit((lv) => {
+        const x = lv.roofs.find((y) => y.id === sel.id);
+        if (x) fn(x);
+      }, `prop:${sel.id}`);
+    return (
+      <div className="panel-section">
+        <div className="panel-title">Toit sélectionné</div>
+        <Field label="Couverture">
+          <select aria-label="Couverture" value={r.style} onChange={(e) => up((x) => void (x.style = e.target.value as RoofStyle))}>
+            {ROOF_STYLES.map((o) => (
+              <option key={o.id} value={o.id}>{o.name}</option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Forme">
+          <select aria-label="Forme" value={r.shape} onChange={(e) => up((x) => void (x.shape = e.target.value as RoofShape))}>
+            {ROOF_SHAPES.map((o) => (
+              <option key={o.id} value={o.id}>{o.name}</option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Cheminée">
+          <input type="checkbox" checked={r.chimney} disabled={r.style === 'thatch'} onChange={(e) => up((x) => void (x.chimney = e.target.checked))} />
+        </Field>
+        <Field label="Dans Foundry">
+          <select aria-label="Effacement dans Foundry" value={r.occlusion} onChange={(e) => up((x) => void (x.occlusion = e.target.value as RoofOcclusion))}>
+            <option value="fade">S'efface quand on entre</option>
+            <option value="vision">S'efface là où le personnage voit</option>
+          </select>
+        </Field>
+        <p className="hint">Décoche « Toits » en bas de la carte pour voir et modifier l'intérieur. Dans Foundry, ce toit devient une tuile en surplomb.</p>
         {remove}
       </div>
     );

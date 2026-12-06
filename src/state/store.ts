@@ -2,11 +2,11 @@ import { create } from 'zustand';
 import { produce, type Draft } from 'immer';
 import { createDoc } from '../model/doc';
 import type { Prefab } from '../model/prefab';
-import type { AssetDef, CliffStyle, LabelStyle, Level, MapDoc, OpeningKind, PathKind, WallStyle } from '../model/types';
+import type { AssetDef, CliffStyle, RoofShape, RoofStyle, LabelStyle, Level, MapDoc, OpeningKind, PathKind, WallStyle } from '../model/types';
 
-export type ToolId = 'select' | 'wall' | 'cliff' | 'path' | 'door' | 'terrain' | 'scatter' | 'object' | 'prefab' | 'label' | 'light' | 'note' | 'pan';
+export type ToolId = 'select' | 'wall' | 'cliff' | 'path' | 'door' | 'terrain' | 'scatter' | 'object' | 'prefab' | 'label' | 'light' | 'roof' | 'note' | 'pan';
 
-export type SelectionKind = 'object' | 'wall' | 'cliff' | 'path' | 'label' | 'opening' | 'light' | 'note';
+export type SelectionKind = 'object' | 'wall' | 'cliff' | 'path' | 'label' | 'opening' | 'light' | 'roof' | 'note';
 export interface SelectionRef {
   kind: SelectionKind;
   id: string;
@@ -55,6 +55,10 @@ export interface EditorState {
   ambiance: boolean;
   /** Aperçu de nuit : la carte s'assombrit selon la lumière ambiante du niveau */
   nightPreview: boolean;
+  /** Toits affichés dans l'éditeur (masqués : on voit et on modifie l'intérieur) */
+  showRoofs: boolean;
+  roofStyle: RoofStyle;
+  roofShape: RoofShape;
   viewMode: 'gm' | 'player';
   brush: BrushSettings;
   wallStyle: WallStyle;
@@ -138,6 +142,9 @@ export const useEditor = create<EditorState>()((set, get) => ({
   showGrid: true,
   ambiance: true,
   nightPreview: false,
+  showRoofs: true,
+  roofStyle: 'tiles',
+  roofShape: 'gable',
   viewMode: 'gm',
   noteAutoNumber: true,
   notesBookOpen: false,

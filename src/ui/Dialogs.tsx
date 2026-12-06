@@ -9,7 +9,7 @@ import { atlasTree } from '../model/atlas';
 import { downloadBlob, safeFileName } from '../io/carteFile';
 import { deleteMap, listMaps, type MapSummary } from '../io/db';
 import { checkExportSize, exportLevelImage, exportSize, type ImageExportOptions } from '../io/exportImage';
-import { exportDd2vtt, exportFoundry } from '../io/exportVtt';
+import { exportDd2vtt, exportFoundry, exportRoofOverlay, exportRoofPack } from '../io/exportVtt';
 import { collectVttData, vttSummary } from '../io/vttExport';
 import { getAsset } from '../state/assets';
 import { currentLevel, useEditor } from '../state/store';
@@ -352,6 +352,11 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
   const [preset, setPreset] = useState<ExportPreset>('eryndral');
   const [opts, setOpts] = useState<ImageExportOptions>({ ppc: 100, format: 'png', quality: 0.92, grid: false, mode: 'player', ambiance: useEditor.getState().ambiance, notes: false, night: false });
   const [foundryNotes, setFoundryNotes] = useState(true);
+  const roofCount = level.roofs.length;
+  /** Eryndral / image : toits peints, absents, ou livrés à part (ZIP) */
+  const [roofMode, setRoofMode] = useState<'with' | 'without' | 'separate'>('separate');
+  const [foundryRoofs, setFoundryRoofs] = useState(true);
+  const [roofOverlay, setRoofOverlay] = useState(false);
   const noteCount = level.notes.length;
   const playerNoteCount = level.notes.filter((n) => n.playerVisible).length;
   const [busy, setBusy] = useState(false);
@@ -367,6 +372,8 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
   const choose = (p: ExportPreset) => {
     setPreset(p);
     if (p === 'eryndral') set({ grid: false, mode: 'player' });
+    if (p === 'eryndral') setRoofMode('separate');
+    if (p === 'image') setRoofMode('with');
     if (p === 'dd2vtt') set({ grid: false, mode: 'player', format: 'png' });
     if (p === 'foundry') set({ grid: false, mode: 'player', format: 'webp' });
   };
@@ -379,15 +386,24 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
     try {
       const renderer = view.app.renderer;
       if (vtt) {
-        const out = preset === 'dd2vtt' ? await exportDd2vtt(renderer, doc, level, opts) : await exportFoundry(renderer, doc, level, { ...opts, withNotes: foundryNotes });
+        const out = preset === 'dd2vtt' ? await exportDd2vtt(renderer, doc, level, opts) : await exportFoundry(renderer, doc, level, { ...opts, withNotes: foundryNotes, withRoofs: foundryRoofs });
         downloadBlob(out.blob, out.filename);
+        if (preset === 'dd2vtt' && roofCount && roofOverlay) {
+          const ov = await exportRoofOverlay(doc, level, opts.ppc);
+          downloadBlob(ov.blob, ov.filename);
+        }
         const s = vttSummary(out.data);
         const n = 'notes' in out && out.notes ? `, ${out.notes} note(s) MJ` : '';
+        const r = 'roofs' in out && out.roofs ? `, ${out.roofs} toit(s)` : '';
         useEditor.getState().set({
-          status: `Export ${preset === 'dd2vtt' ? 'Universal VTT' : 'Foundry'} : ${s.wallSegments + s.objectSegments} murs, ${s.doors + s.secretDoors} porte(s), ${s.windows} fenêtre(s), ${s.lights} lumière(s)${n}.`,
+          status: `Export ${preset === 'dd2vtt' ? 'Universal VTT' : 'Foundry'} : ${s.wallSegments + s.objectSegments} murs, ${s.doors + s.secretDoors} porte(s), ${s.windows} fenêtre(s), ${s.lights} lumière(s)${n}${r}.`,
         });
+      } else if (roofCount && roofMode === 'separate') {
+        const out = await exportRoofPack(renderer, doc, level, opts);
+        downloadBlob(out.blob, out.filename);
+        useEditor.getState().set({ status: `Carte (${size.width} × ${size.height} px) et ${out.count} toit(s) séparés exportés.` });
       } else {
-        const blob = await exportLevelImage(renderer, doc, level, opts);
+        const blob = await exportLevelImage(renderer, doc, level, { ...opts, roofs: roofMode === 'with' });
         const suffix = opts.mode === 'gm' ? '-MJ' : '';
         downloadBlob(blob, `${safeFileName(doc.name)}${suffix}-${opts.ppc}px.${opts.format}`);
         useEditor.getState().set({ status: `Image exportée : ${size.width} × ${size.height} px, ${opts.ppc} px par case.` });
@@ -466,6 +482,28 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
           <input type="checkbox" aria-label="Notes MJ dans la scène Foundry" checked={foundryNotes} onChange={(e) => setFoundryNotes(e.target.checked)} />
         </label>
       )}
+      {roofCount > 0 && !vtt && (
+        <label className="field">
+          <span>Toits ({roofCount})</span>
+          <select aria-label="Toits à l’export" value={roofMode} onChange={(e) => setRoofMode(e.target.value as typeof roofMode)}>
+            <option value="with">Sur l'image</option>
+            <option value="without">Sans les toits (intérieurs visibles)</option>
+            <option value="separate">Carte sans toits + toits séparés (ZIP)</option>
+          </select>
+        </label>
+      )}
+      {roofCount > 0 && preset === 'foundry' && (
+        <label className="field">
+          <span>Toits ({roofCount}) : tuiles qui s'effacent quand un personnage entre</span>
+          <input type="checkbox" aria-label="Toits dans la scène Foundry" checked={foundryRoofs} onChange={(e) => setFoundryRoofs(e.target.checked)} />
+        </label>
+      )}
+      {roofCount > 0 && preset === 'dd2vtt' && (
+        <label className="field">
+          <span>Télécharger aussi les toits ({roofCount}) en image transparente</span>
+          <input type="checkbox" aria-label="Image des toits à part" checked={roofOverlay} onChange={(e) => setRoofOverlay(e.target.checked)} />
+        </label>
+      )}
       {preset !== 'foundry' && preset !== 'dd2vtt' && level.ambientLight < 0.999 && (
         <label className="field">
           <span>Nuit : assombrir selon la lumière ambiante ({Math.round(level.ambientLight * 100)} %), éclairée par les lumières</span>
@@ -491,6 +529,8 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
             <b>{summary.objectSegments}</b> bord(s) d'obstacles (arbres, rochers…), <b>{summary.lights}</b> lumière(s)
             {summary.autoLights > 0 && <> dont {summary.autoLights} venant des torches, feux et lanternes</>}.
             {preset === 'dd2vtt' && summary.secretDoors > 0 && ' Les portes secrètes deviennent des murs (le format ne les connaît pas).'}
+            {preset === 'dd2vtt' && roofCount > 0 && ' Le format ne connaît pas les toits : la carte part sans toits, intérieurs visibles.'}
+            {preset === 'foundry' && roofCount > 0 && foundryRoofs && ' La carte part sans toits ; chaque toit devient une tuile en surplomb qui s’efface quand un personnage entre.'}
           </div>
         ) : (
           <div>
@@ -499,6 +539,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
             {preset === 'eryndral' ? " : règle la grille d'Eryndral sur cette valeur." : '.'}
             {opts.mode === 'player' && ' Les notes MJ et les portes secrètes restent cachées.'}
             {opts.mode === 'gm' && noteCount > 0 && !opts.notes && ' Les notes MJ ne sont pas sur l’image (coche « Repères numérotés » pour un plan du MJ).'}
+            {roofCount > 0 && roofMode === 'separate' && ' Archive ZIP : la carte sans toits, un PNG par toit et toits.json (place et contour de chaque toit, décrits dans LISEZMOI.txt).'}
           </div>
         )}
       </div>
@@ -508,7 +549,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
           Annuler
         </button>
         <button className="primary" disabled={busy || !!sizeError} onClick={run}>
-          {busy ? 'Création…' : preset === 'dd2vtt' ? 'Télécharger le .dd2vtt' : preset === 'foundry' ? 'Télécharger la scène Foundry' : "Télécharger l'image"}
+          {busy ? 'Création…' : preset === 'dd2vtt' ? 'Télécharger le .dd2vtt' : preset === 'foundry' ? 'Télécharger la scène Foundry' : roofCount > 0 && roofMode === 'separate' ? 'Télécharger le ZIP' : "Télécharger l'image"}
         </button>
       </div>
     </Dialog>
@@ -523,6 +564,7 @@ const SHORTCUTS: [string, string][] = [
   ['O', 'Objets'],
   ['M', 'Prefabs (R tourne, F retourne avant de poser)'],
   ['L', 'Lumières'],
+  ['U', 'Toits (clic dans un bâtiment)'],
   ['N', 'Notes MJ'],
   ['H ou Espace maintenu', 'Déplacer la vue'],
   ['Molette', 'Zoomer'],
