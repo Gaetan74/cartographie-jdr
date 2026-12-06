@@ -28,6 +28,7 @@ const TOOLS: { id: ToolId; label: string; key: string; icon: string }[] = [
   { id: 'label', label: 'Textes et noms de lieux', key: 'T', icon: 'label' },
   { id: 'light', label: 'Lumières', key: 'L', icon: 'light' },
   { id: 'roof', label: 'Toits', key: 'U', icon: 'roof' },
+  { id: 'trap', label: 'Pièges (MJ)', key: 'X', icon: 'trap' },
   { id: 'note', label: 'Notes MJ', key: 'N', icon: 'note' },
   { id: 'pan', label: 'Déplacer la vue', key: 'H', icon: 'pan' },
 ];

@@ -228,3 +228,12 @@ textarea.notetext { min-height: 150px; line-height: 1.45; }
 .field-label { font-size: 13px; color: var(--text); font-weight: 600; }
 .target-badge { padding: 1px 8px; border-radius: 999px; background: var(--panel-2); color: var(--text); }
 .crop-preview { display: block; background: var(--bg-deep); border: 1px solid var(--border); border-radius: 6px; cursor: crosshair; touch-action: none; }
+
+/* Pièges et objets cachés */
+.secret-list { list-style: none; margin: 4px 0 8px; padding: 0; display: flex; flex-direction: column; gap: 2px; max-height: 220px; overflow: auto; }
+.secret-list button { width: 100%; text-align: left; display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 6px; background: transparent; border: 1px solid transparent; cursor: pointer; }
+.secret-list button:hover { background: rgba(255, 255, 255, 0.05); }
+.secret-list button[aria-pressed='true'] { border-color: #e0a458; }
+.secret-dot { width: 10px; height: 10px; border-radius: 2px; background: #b3261e; flex: none; }
+.secret-dot.revealed { background: #c98a1b; }
+.secret-dot.hidden-obj { background: #7a4fc9; border-radius: 50%; }

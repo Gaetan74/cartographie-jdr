@@ -1,3 +1,4 @@
+import { secretsSummary } from '../model/traps';
 import { useEffect, useRef, useState } from 'react';
 import { TERRAIN_TEXTURES } from '../assets/builtin';
 import { GEN_KINDS, genSize, type GenKind, type GenOptions, type GenSize } from '../gen';
@@ -396,6 +397,8 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
   const [foundryRoofs, setFoundryRoofs] = useState(true);
   const [roofOverlay, setRoofOverlay] = useState(false);
   const noteCount = level.notes.length;
+  const secrets = secretsSummary(level);
+  const [foundrySecrets, setFoundrySecrets] = useState(true);
   const playerNoteCount = level.notes.filter((n) => n.playerVisible).length;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -428,7 +431,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
     try {
       const renderer = view.app.renderer;
       if (vtt) {
-        const out = preset === 'dd2vtt' ? await exportDd2vtt(renderer, doc, level, opts) : await exportFoundry(renderer, doc, level, { ...opts, withNotes: foundryNotes, withRoofs: foundryRoofs });
+        const out = preset === 'dd2vtt' ? await exportDd2vtt(renderer, doc, level, opts) : await exportFoundry(renderer, doc, level, { ...opts, withNotes: foundryNotes, withRoofs: foundryRoofs, withSecrets: foundrySecrets });
         downloadBlob(out.blob, out.filename);
         if (preset === 'dd2vtt' && roofCount && roofOverlay) {
           const ov = await exportRoofOverlay(doc, level, opts.ppc);
@@ -437,8 +440,10 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
         const s = vttSummary(out.data);
         const n = 'notes' in out && out.notes ? `, ${out.notes} note(s) MJ` : '';
         const r = 'roofs' in out && out.roofs ? `, ${out.roofs} toit(s)` : '';
+        const tr = 'traps' in out && out.traps ? `, ${out.traps} piège(s)` : '';
+        const hi = 'hidden' in out && out.hidden ? `, ${out.hidden} objet(s) caché(s)` : '';
         useEditor.getState().set({
-          status: `Export ${preset === 'dd2vtt' ? 'Universal VTT' : 'Foundry'} : ${s.wallSegments + s.objectSegments} murs, ${s.doors + s.secretDoors} porte(s), ${s.windows} fenêtre(s), ${s.lights} lumière(s)${n}${r}.`,
+          status: `Export ${preset === 'dd2vtt' ? 'Universal VTT' : 'Foundry'} : ${s.wallSegments + s.objectSegments} murs, ${s.doors + s.secretDoors} porte(s), ${s.windows} fenêtre(s), ${s.lights} lumière(s)${n}${r}${tr}${hi}.`,
         });
       } else if (roofCount && roofMode === 'separate') {
         const out = await exportRoofPack(renderer, doc, level, opts);
@@ -540,6 +545,14 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
           <input type="checkbox" aria-label="Toits dans la scène Foundry" checked={foundryRoofs} onChange={(e) => setFoundryRoofs(e.target.checked)} />
         </label>
       )}
+      {preset === 'foundry' && secrets.traps + secrets.hiddenObjects > 0 && (
+        <label className="field">
+          <span>
+            Pièges ({secrets.traps}) et objets cachés ({secrets.hiddenObjects}) pour le MJ : régions qui mettent en pause, tuiles cachées
+          </span>
+          <input type="checkbox" aria-label="Pièges et objets cachés dans Foundry" checked={foundrySecrets} onChange={(e) => setFoundrySecrets(e.target.checked)} />
+        </label>
+      )}
       {roofCount > 0 && preset === 'dd2vtt' && (
         <label className="field">
           <span>Télécharger aussi les toits ({roofCount}) en image transparente</span>
@@ -571,6 +584,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
             <b>{summary.objectSegments}</b> bord(s) d'obstacles (arbres, rochers…), <b>{summary.lights}</b> lumière(s)
             {summary.autoLights > 0 && <> dont {summary.autoLights} venant des torches, feux et lanternes</>}.
             {preset === 'dd2vtt' && summary.secretDoors > 0 && ' Les portes secrètes deviennent des murs (le format ne les connaît pas).'}
+            {preset === 'dd2vtt' && secrets.traps + secrets.hiddenObjects > 0 && ' Le format ne connaît ni pièges ni objets cachés : ils restent hors de la carte (sauf les pièges découverts).'}
             {preset === 'dd2vtt' && roofCount > 0 && ' Le format ne connaît pas les toits : la carte part sans toits, intérieurs visibles.'}
             {preset === 'foundry' && roofCount > 0 && foundryRoofs && ' La carte part sans toits ; chaque toit devient une tuile en surplomb qui s’efface quand un personnage entre.'}
           </div>
@@ -579,7 +593,8 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
             Image de <b>{size.width} × {size.height} px</b>. {hexName ? 'Un hexagone' : 'Une case'} = <b>{opts.ppc} px</b>
             {hexName ? ` d'un côté à l'autre (${hexName})` : ''}
             {preset === 'eryndral' ? " : règle la grille d'Eryndral sur cette valeur." : '.'}
-            {opts.mode === 'player' && ' Les notes MJ et les portes secrètes restent cachées.'}
+            {opts.mode === 'player' && ' Les notes MJ, les portes secrètes, les pièges non découverts et les objets cachés restent cachés.'}
+            {opts.mode === 'gm' && secrets.traps + secrets.hiddenObjects > 0 && ' Plan du MJ : pièges et objets cachés sont sur l’image.'}
             {opts.mode === 'gm' && noteCount > 0 && !opts.notes && ' Les notes MJ ne sont pas sur l’image (coche « Repères numérotés » pour un plan du MJ).'}
             {roofCount > 0 && roofMode === 'separate' && ' Archive ZIP : la carte sans toits, un PNG par toit et toits.json (place et contour de chaque toit, décrits dans LISEZMOI.txt).'}
           </div>

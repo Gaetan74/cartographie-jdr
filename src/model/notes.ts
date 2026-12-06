@@ -1,6 +1,7 @@
 // Notes du MJ : numérotation des repères, texte enrichi (Markdown léger),
 // livret imprimable. Module pur (pas de DOM) : testé tel quel.
 
+import { trapDCs, trapKind } from './traps';
 import type { Level, MapDoc, Note, NoteAnchor, Vec2 } from './types';
 
 /**
@@ -178,6 +179,7 @@ function bookNotes(doc: MapDoc, opts: NotesBookOptions) {
   return doc.levels.map((lv) => ({
     level: lv,
     notes: sortedNotes(lv.notes.filter((n) => opts.includePlayerNotes || !n.playerVisible)),
+    traps: lv.traps ?? [],
   }));
 }
 
@@ -190,10 +192,10 @@ export function countBookNotes(maps: NotesBookMap[], opts: NotesBookOptions): nu
 export function notesToMarkdown(maps: NotesBookMap[], opts: NotesBookOptions): string {
   const out: string[] = [];
   for (const m of maps) {
-    const levels = bookNotes(m.doc, opts).filter((l) => l.notes.length);
+    const levels = bookNotes(m.doc, opts).filter((l) => l.notes.length || l.traps.length);
     if (!levels.length) continue;
     out.push(`# ${m.doc.name}`, '');
-    for (const { level, notes } of levels) {
+    for (const { level, notes, traps } of levels) {
       if (m.doc.levels.length > 1) out.push(`## ${level.name}`, '');
       for (const n of notes) {
         const tags = [n.playerVisible ? 'visible des joueurs' : '', m.anchorNames?.[n.id] ? `sur : ${m.anchorNames[n.id]}` : ''].filter(Boolean);
@@ -201,6 +203,15 @@ export function notesToMarkdown(maps: NotesBookMap[], opts: NotesBookOptions): s
         if (tags.length) out.push(`*${tags.join(' · ')}*`);
         out.push('');
         if (n.text.trim()) out.push(n.text.trim(), '');
+      }
+      if (traps.length) {
+        out.push(`${m.doc.levels.length > 1 ? '###' : '##'} Pièges`, '');
+        for (const t of traps) {
+          const dcs = trapDCs(t);
+          out.push(`- **${t.name.trim() || trapKind(t.kind).label}** (${trapKind(t.kind).label}${t.revealed ? ', découvert' : ''})${dcs ? ` — ${dcs}` : ''}`);
+          if (t.text.trim()) out.push(...t.text.trim().split('\n').map((l) => `  ${l}`));
+        }
+        out.push('');
       }
     }
   }
@@ -226,6 +237,8 @@ figure img { width: 100%; border: 1px solid #b8a682; }
 .note .tags .pv { color: #2f6b3a; font-style: normal; font-weight: bold; }
 .note p, .note ul, .note ol { margin: 0 0 8px; }
 .note h4 + .body h4, .note .body h4, .note .body h5, .note .body h6 { font-size: 11pt; margin: 8px 0 4px; }
+.note .num.trap { background: #b3261e; }
+h4.traps { font-size: 12pt; text-transform: uppercase; letter-spacing: .08em; color: #b3261e; margin: 18px 0 8px; }
 .empty { color: #7a6a52; font-style: italic; }
 @media print { body { background: none; } main { padding: 0; max-width: none; background: none; } .noprint { display: none; } }
 .noprint { position: fixed; top: 12px; right: 12px; }
@@ -237,10 +250,10 @@ export function notesToHtml(title: string, maps: NotesBookMap[], opts: NotesBook
   const parts: string[] = [];
   const total = countBookNotes(maps, opts);
   for (const m of maps) {
-    const levels = bookNotes(m.doc, opts).filter((l) => l.notes.length);
+    const levels = bookNotes(m.doc, opts).filter((l) => l.notes.length || l.traps.length);
     if (!levels.length) continue;
     parts.push(`<section class="map"><h2 class="map">${escapeHtml(m.doc.name)}</h2>`);
-    for (const { level, notes } of levels) {
+    for (const { level, notes, traps } of levels) {
       if (m.doc.levels.length > 1) parts.push(`<h3 class="level">${escapeHtml(level.name)}</h3>`);
       const image = m.images?.[level.id];
       if (image) parts.push(`<figure><img src="${escapeHtml(image)}" alt="Plan de ${escapeHtml(m.doc.name)} avec les repères des notes"></figure>`);
@@ -256,6 +269,20 @@ export function notesToHtml(title: string, maps: NotesBookMap[], opts: NotesBook
             (n.text.trim() ? `<div class="body">${markdownToHtml(n.text)}</div>` : '') +
             `</article>`,
         );
+      }
+      if (traps.length) {
+        parts.push(`<h4 class="traps">Pièges</h4>`);
+        for (const t of traps) {
+          const dcs = trapDCs(t);
+          parts.push(
+            `<article class="note trap">` +
+              `<span class="num trap">!</span>` +
+              `<h4>${escapeHtml(t.name.trim() || trapKind(t.kind).label)}</h4>` +
+              `<p class="tags">${escapeHtml(trapKind(t.kind).label)}${t.revealed ? ' · <span class="pv">Découvert</span>' : ''}${dcs ? ` · <b>${escapeHtml(dcs)}</b>` : ''}</p>` +
+              (t.text.trim() ? `<div class="body">${markdownToHtml(t.text)}</div>` : '') +
+              `</article>`,
+          );
+        }
       }
     }
     parts.push('</section>');

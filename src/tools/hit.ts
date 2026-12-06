@@ -5,6 +5,7 @@ import { distanceToCliff } from '../render/cliffDecor';
 import { distanceToPath } from '../render/pathDecor';
 import { pointInLabel } from '../render/labelDecor';
 import { roofAt } from '../model/roofs';
+import { trapAt } from '../model/traps';
 
 /** Le point est-il dans l'empreinte (tournée) de l'objet ? */
 export function pointInObject(o: PlacedObject, asset: AssetDef | undefined, p: Vec2): boolean {
@@ -68,7 +69,7 @@ export function hitTest(
   const wallHit = level.walls.find((w) => ok(w.layerId) && distanceToWall(w, p) <= Math.max(w.thickness / 2 + 0.05, tolerance * 0.6));
   const wallLayerIdx = wallHit ? layerOrder.indexOf(wallHit.layerId) : -1;
   for (const { o, li } of objects) {
-    if (!ok(o.layerId)) continue;
+    if (!ok(o.layerId) || (mode === 'player' && o.hidden)) continue;
     if (wallHit && wallLayerIdx > li) break;
     if (pointInObject(o, getAsset(o.assetId), p)) return { kind: 'object', id: o.id };
   }
@@ -81,6 +82,9 @@ export function hitTest(
     const c = level.paths[i];
     if (ok(c.layerId) && distanceToPath(c, p) <= Math.max(c.width * 0.6, tolerance)) return { kind: 'path', id: c.id };
   }
+  // pièges : zones au sol, sous tout le reste
+  const trap = trapAt((level.traps ?? []).filter((t) => ok(t.layerId)), p);
+  if (trap) return { kind: 'trap', id: trap.id };
   return null;
 }
 
@@ -93,13 +97,14 @@ export function itemsInRect(level: Level, a: Vec2, b: Vec2, mode: 'gm' | 'player
   const inside = (p: Vec2) => p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1;
   const ok = (layerId: string) => usable(level.layers, layerId, mode);
   const out: SelectionRef[] = [];
-  for (const o of level.objects) if (ok(o.layerId) && inside(o.position)) out.push({ kind: 'object', id: o.id });
+  for (const o of level.objects) if (ok(o.layerId) && !(mode === 'player' && o.hidden) && inside(o.position)) out.push({ kind: 'object', id: o.id });
   for (const w of level.walls) if (ok(w.layerId) && w.points.every(inside)) out.push({ kind: 'wall', id: w.id });
   for (const c of level.cliffs) if (ok(c.layerId) && c.points.every(inside)) out.push({ kind: 'cliff', id: c.id });
   for (const c of level.paths) if (ok(c.layerId) && c.points.every(inside)) out.push({ kind: 'path', id: c.id });
   for (const l of level.labels) if (ok(l.layerId) && inside(l.position)) out.push({ kind: 'label', id: l.id });
   for (const l of level.lights) if (ok(l.layerId) && inside(l.position)) out.push({ kind: 'light', id: l.id });
   for (const n of level.notes) if (ok(n.layerId) && inside(n.position)) out.push({ kind: 'note', id: n.id });
+  for (const t of level.traps ?? []) if (ok(t.layerId) && inside({ x: t.x, y: t.y }) && inside({ x: t.x + t.w, y: t.y + t.h })) out.push({ kind: 'trap', id: t.id });
   if (roofs) for (const r of level.roofs) if (ok(r.layerId) && r.points.length && r.points.every(inside)) out.push({ kind: 'roof', id: r.id });
   return out;
 }

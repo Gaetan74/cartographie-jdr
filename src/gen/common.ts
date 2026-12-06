@@ -1,8 +1,9 @@
 // Outils partagés par les générateurs : grilles, contours, peinture du sol,
 // création d'éléments éditables (murs, portes, objets…).
 import { layerOfKind, uid } from '../model/doc';
+import { newTrap } from '../model/traps';
 import { roofOutlineForWall } from '../model/roofs';
-import { TERRAIN_SUBDIV, type Level, type OpeningKind, type OpeningState, type PlacedObject, type Roof, type RoofShape, type RoofStyle, type TerrainLayer, type Vec2, type Wall, type WallStyle } from '../model/types';
+import { TERRAIN_SUBDIV, type Level, type OpeningKind, type OpeningState, type PlacedObject, type Roof, type RoofShape, type RoofStyle, type TerrainLayer, type TrapKind, type Vec2, type Wall, type WallStyle } from '../model/types';
 import { getWeight, terrainSize } from '../model/terrain';
 import { TERRAIN_CHUNK } from '../model/types';
 import { chunkKey } from '../model/terrain';
@@ -304,6 +305,11 @@ export class LevelBuilder {
     };
     this.level.objects.push(o);
     return o;
+  }
+
+  /** Piège sur une zone (en cases), caché aux joueurs */
+  trap(rect: { x: number; y: number; w: number; h: number }, kind: TrapKind) {
+    this.level.traps.push(newTrap(uid('tr'), this.layer('traps'), kind, { x: round2(rect.x), y: round2(rect.y), w: round2(rect.w), h: round2(rect.h) }));
   }
 
   /** Note MJ : titre court, texte (Markdown léger), numéro de repère */

@@ -28,6 +28,7 @@ import { CELL } from '../render/scene';
 import { hitTest, itemsInRect } from './hit';
 import { smoothPath } from '../render/cliffDecor';
 import { buildingAt, pointInPolygon, roofAt, roofOutlineForWall } from '../model/roofs';
+import { newTrap, trapAt } from '../model/traps';
 
 export interface PointerInfo {
   /** Position en cases */
@@ -1014,6 +1015,100 @@ function createNoteTool(): Tool {
 }
 
 
+// ─── Pièges ─────────────────────────────────────────────────────────────
+/** Pose un piège sur une zone (en cases) ; retourne son id */
+export function addTrap(rect: { x: number; y: number; w: number; h: number }): string | null {
+  const layer = targetLayer(level(), ['traps']);
+  if (!layer) return null;
+  const id = uid('tr');
+  const r = (v: number) => Math.round(v * 1000) / 1000;
+  st().edit((lv) => {
+    lv.traps.push(newTrap(id, layer.id, st().trapKind, { x: r(rect.x), y: r(rect.y), w: r(rect.w), h: r(rect.h) }));
+  });
+  return id;
+}
+
+function createTrapTool(): Tool {
+  let hover: Vec2 | null = null;
+  let dragStart: Vec2 | null = null;
+  let pixel = 0.01;
+  const corner = (e: PointerInfo | Vec2, free: boolean): Vec2 => {
+    const p = 'p' in e ? e.p : e;
+    return free || !st().snap ? { ...p } : grid().snapCorner(p);
+  };
+  /** Zone d'une case sous le point (la case de la grille carrée, ou centrée sur l'hexagone) */
+  const cellRect = (p: Vec2) => {
+    const hex = hexMode();
+    if (hex) {
+      const h = hexAt(hex, p);
+      const c = hexCenter(hex, h.col, h.row);
+      return { x: c.x - 0.5, y: c.y - 0.5, w: 1, h: 1 };
+    }
+    if (!st().snap) return { x: p.x - 0.5, y: p.y - 0.5, w: 1, h: 1 };
+    return { x: Math.floor(p.x), y: Math.floor(p.y), w: 1, h: 1 };
+  };
+  const rectOf = (a: Vec2, b: Vec2) => ({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y) });
+  return {
+    id: 'trap',
+    cursor: 'crosshair',
+    down(e) {
+      pixel = e.pixel;
+      if (e.button !== 0) return;
+      dragStart = corner(e, e.shift);
+      hover = { ...e.p };
+    },
+    move(e) {
+      pixel = e.pixel;
+      hover = { ...e.p };
+    },
+    up(e) {
+      if (!dragStart) return;
+      const start = dragStart;
+      dragStart = null;
+      const end = corner(e, e.shift);
+      if (Math.abs(end.x - start.x) >= 0.5 && Math.abs(end.y - start.y) >= 0.5) {
+        const id = addTrap(rectOf(start, end));
+        if (id) st().select([{ kind: 'trap', id }]);
+        return;
+      }
+      const existing = trapAt(level().traps, e.p);
+      if (existing) {
+        st().select([{ kind: 'trap', id: existing.id }]);
+        return;
+      }
+      const id = addTrap(cellRect(e.p));
+      if (id) st().select([{ kind: 'trap', id }]);
+    },
+    key(e) {
+      if (e.key === 'Escape' && dragStart) {
+        dragStart = null;
+        return true;
+      }
+      return false;
+    },
+    overlay(g) {
+      const lw = 3 * pixel * CELL;
+      const RED = 0xd0493a;
+      if (!hover) return;
+      if (dragStart) {
+        const end = corner(hover, !st().snap);
+        if (Math.abs(end.x - dragStart.x) >= 0.5 && Math.abs(end.y - dragStart.y) >= 0.5) {
+          const r = rectOf(dragStart, end);
+          g.rect(W(r.x), W(r.y), W(r.w), W(r.h)).fill({ color: RED, alpha: 0.18 }).stroke({ width: lw, color: RED });
+          return;
+        }
+      }
+      if (trapAt(level().traps, hover)) return;
+      const r = cellRect(hover);
+      g.rect(W(r.x), W(r.y), W(r.w), W(r.h)).fill({ color: RED, alpha: 0.15 }).stroke({ width: lw, color: RED, alpha: 0.8 });
+    },
+    reset() {
+      dragStart = null;
+      hover = null;
+    },
+  };
+}
+
 // ─── Toits ──────────────────────────────────────────────────────────────
 /** Pose un toit ; retourne son id */
 export function addRoof(points: Vec2[]): string | null {
@@ -1146,7 +1241,9 @@ export function deleteSelection() {
   const lights = ids('light');
   const notes = ids('note');
   const roofs = ids('roof');
+  const traps = ids('trap');
   st().edit((lv) => {
+    lv.traps = lv.traps.filter((t) => !traps.has(t.id));
     lv.roofs = lv.roofs.filter((r) => !roofs.has(r.id));
     lv.objects = lv.objects.filter((o) => !objects.has(o.id));
     lv.walls = lv.walls.filter((w) => !walls.has(w.id));
@@ -1232,6 +1329,13 @@ export function duplicateSelection() {
           lv.roofs.push({ ...JSON.parse(JSON.stringify(r)), id, points: r.points.map((p) => ({ x: p.x + 1, y: p.y + 1 })) });
           next.push({ kind: 'roof', id });
         }
+      } else if (s.kind === 'trap') {
+        const t = lv.traps.find((x) => x.id === s.id);
+        if (t) {
+          const id = uid('tr');
+          lv.traps.push({ ...JSON.parse(JSON.stringify(t)), id, x: t.x + 1, y: t.y + 1 });
+          next.push({ kind: 'trap', id });
+        }
       } else if (s.kind === 'light') {
         const l = lv.lights.find((x) => x.id === s.id);
         if (l) {
@@ -1252,6 +1356,7 @@ export function moveSelection(dx: number, dy: number) {
     for (const o of lv.objects) if (has('object', o.id)) o.position = { x: o.position.x + dx, y: o.position.y + dy };
     for (const w of lv.walls) if (has('wall', w.id)) w.points = w.points.map((p) => ({ x: p.x + dx, y: p.y + dy }));
     for (const r of lv.roofs) if (has('roof', r.id)) r.points = r.points.map((p) => ({ x: p.x + dx, y: p.y + dy }));
+    for (const t of lv.traps) if (has('trap', t.id)) Object.assign(t, { x: t.x + dx, y: t.y + dy });
     for (const c of lv.cliffs) if (has('cliff', c.id)) c.points = c.points.map((p) => ({ x: p.x + dx, y: p.y + dy }));
     for (const c of lv.paths) if (has('path', c.id)) c.points = c.points.map((p) => ({ x: p.x + dx, y: p.y + dy }));
     for (const l of lv.labels) if (has('label', l.id)) l.position = { x: l.position.x + dx, y: l.position.y + dy };
@@ -1338,6 +1443,10 @@ function createSelectTool(): Tool {
         for (const r of lv.roofs) {
           const b = base.roofs.find((x) => x.id === r.id);
           if (b && has('roof', r.id)) r.points = b.points.map((p) => ({ x: p.x + dx, y: p.y + dy }));
+        }
+        for (const t of lv.traps) {
+          const b = base.traps.find((x) => x.id === t.id);
+          if (b && has('trap', t.id)) Object.assign(t, { x: b.x + dx, y: b.y + dy });
         }
         for (const c of lv.cliffs) {
           const b = base.cliffs.find((x) => x.id === c.id);
@@ -1488,6 +1597,9 @@ function createSelectTool(): Tool {
         } else if (s.kind === 'note') {
           const n = lv.notes.find((x) => x.id === s.id);
           if (n) g.circle(W(n.position.x), W(n.position.y), 22).stroke({ width: lw, color: ACCENT });
+        } else if (s.kind === 'trap') {
+          const t = lv.traps.find((x) => x.id === s.id);
+          if (t) g.rect(W(t.x), W(t.y), W(t.w), W(t.h)).stroke({ width: lw * 1.5, color: ACCENT });
         }
       }
       if (marquee) {
@@ -1520,6 +1632,7 @@ export function createTools(): Record<Exclude<ToolId, 'pan'>, Tool> {
     prefab: createPrefabTool(),
     light: createLightTool(),
     roof: createRoofTool(),
+    trap: createTrapTool(),
     note: createNoteTool(),
   };
 }

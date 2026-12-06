@@ -6,7 +6,7 @@ import { roofsShown } from '../model/roofs';
 import { roofImageAt } from '../render/roofDecor';
 import { getAsset } from '../state/assets';
 import { exportLevelImage, type ImageExportOptions } from './exportImage';
-import { buildDd2vtt, buildFoundryScene, buildRoofManifest, collectVttData, roofPlacements, type RoofPlacement } from './vttExport';
+import { buildDd2vtt, buildFoundryScene, buildRoofManifest, collectVttData, hiddenTiles, roofPlacements, type RoofPlacement } from './vttExport';
 import { buildFoundryNotes, foundryNotesMacro } from './foundryNotes';
 
 /** Nom de fichier sans espaces ni accents (chemins Foundry, URL) */
@@ -80,7 +80,36 @@ export async function exportDd2vtt(renderer: Renderer, doc: MapDoc, level: Level
 
 export const FOUNDRY_FOLDER = 'cartographie-jdr';
 
-export function foundryReadme(sceneFile: string, imagePath: string, hex?: 'pointy' | 'flat', notes?: { macroFile: string; count: number }, roofs = 0) {
+export function foundryReadme(
+  sceneFile: string,
+  imagePath: string,
+  hex?: 'pointy' | 'flat',
+  notes?: { macroFile: string; count: number },
+  roofs = 0,
+  secrets: { traps: number; hidden: number } = { traps: 0, hidden: 0 },
+) {
+  const secretNote =
+    secrets.traps || secrets.hidden
+      ? `
+Secrets du MJ :${
+          secrets.traps
+            ? `
+- Pièges (${secrets.traps}) : chaque piège est une « région » rouge (calque
+  Régions), visible du MJ seul. Quand un personnage de joueur y entre, la
+  partie se met en pause : à toi de résoudre le piège. Pour le désactiver,
+  ouvre la région, onglet Comportements, et coche « Désactivé ». Le détail
+  (DD, effet) est dans le journal « Notes MJ » (voir l'étape 4).`
+            : ''
+        }${
+          secrets.hidden
+            ? `
+- Objets cachés (${secrets.hidden}) : ce sont des tuiles cachées (onglet
+  Tuiles). Le MJ les voit en transparence ; quand les joueurs les trouvent,
+  clic droit sur la tuile puis l'icône de l'œil pour la révéler.`
+            : ''
+        }
+`
+      : '';
   const roofNote = roofs
     ? `
 Toits (${roofs}) : chaque toit est une tuile « en surplomb » (onglet Tuiles,
@@ -100,7 +129,7 @@ dans la configuration de la scène que le décalage de la grille est à 0.
     : '';
   const notesStep = notes
     ? `
-4. Notes du MJ (${notes.count}) : onglet Macros (barre du bas), crée une
+4. Notes du MJ (${notes.count})${secrets.traps ? ', pièges compris' : ''} : onglet Macros (barre du bas), crée une
    macro de type « Script », colle le contenu de « ${notes.macroFile} »
    et exécute-la, scène ouverte. Elle crée le journal « Notes MJ » (caché
    aux joueurs) et une épingle par note sur la carte ; un clic sur une
@@ -126,24 +155,39 @@ dans la configuration de la scène que le décalage de la grille est à 0.
 ${notesStep}
 Astuce : si l'image n'apparaît pas, vérifie son chemin dans la configuration
 de la scène (onglet Fond).
-${roofNote}${hexNote}`;
+${secretNote}${roofNote}${hexNote}`;
 }
 
 /** Scène Foundry : archive ZIP avec l'image, le JSON de scène et un mode d'emploi */
-export async function exportFoundry(renderer: Renderer, doc: MapDoc, level: Level, opts: ImgOpts & { withNotes?: boolean; withRoofs?: boolean }) {
+export async function exportFoundry(renderer: Renderer, doc: MapDoc, level: Level, opts: ImgOpts & { withNotes?: boolean; withRoofs?: boolean; withSecrets?: boolean }) {
   // la carte part sans toits : ils deviennent des tuiles qui s'effacent
   const image = await exportLevelImage(renderer, doc, level, { ...opts, grid: false, mode: 'player', night: false, roofs: false });
   const base = slug(doc.name);
   const imagePath = `${FOUNDRY_FOLDER}/${base}.${opts.format}`;
   const data = collectVttData(level, getAsset, { mode: 'player' });
   const roofs = opts.withRoofs === false ? [] : await roofFiles(level, opts.ppc, (i) => `${FOUNDRY_FOLDER}/${base}-toits/toit-${String(i + 1).padStart(2, '0')}.png`);
-  const scene = buildFoundryScene(doc, data, { ppc: opts.ppc, imagePath, ambientLight: level.ambientLight, roofs: roofs.map((r) => r.placement) });
+  // objets cachés : une image par sorte d'objet, puis une tuile cachée chacun
+  const assetFiles = new Map<string, { path: string; blob: Blob }>();
+  const withSecrets = opts.withSecrets !== false;
+  const hidden = withSecrets ? hiddenTiles(level, getAsset, (assetId) => `${FOUNDRY_FOLDER}/${base}-objets/${slug(assetId)}`) : [];
+  for (const t of hidden) {
+    if (assetFiles.has(t.file)) continue;
+    const a = getAsset(level.objects.find((o) => o.id === t.id)!.assetId);
+    if (!a) continue;
+    const blob = await (await fetch(a.url)).blob();
+    const ext = blob.type.includes('svg') ? 'svg' : blob.type.includes('webp') ? 'webp' : blob.type.includes('jpeg') ? 'jpg' : 'png';
+    assetFiles.set(t.file, { path: `${t.file}.${ext}`, blob });
+  }
+  const tiles = hidden.filter((t) => assetFiles.has(t.file)).map((t) => ({ ...t, file: assetFiles.get(t.file)!.path }));
+  const traps = withSecrets ? (level.traps ?? []).filter((t) => level.layers.some((l) => l.id === t.layerId && l.visible)) : [];
+  const scene = buildFoundryScene(doc, data, { ppc: opts.ppc, imagePath, ambientLight: level.ambientLight, roofs: roofs.map((r) => r.placement), traps, hiddenTiles: tiles });
   const sceneFile = `fvtt-Scene-${base}.json`;
   const zip = new JSZip();
   zip.file(imagePath, image);
   for (const r of roofs) zip.file(r.placement.file, r.blob);
+  for (const f of assetFiles.values()) zip.file(f.path, f.blob);
   zip.file(sceneFile, JSON.stringify(scene, null, 2));
-  const notes = opts.withNotes === false ? null : buildFoundryNotes(doc, level, { ppc: opts.ppc });
+  const notes = opts.withNotes === false && !traps.length ? null : buildFoundryNotes(doc, opts.withNotes === false ? { ...level, notes: [] } : level, { ppc: opts.ppc, withTraps: withSecrets });
   const macroFile = `macro-notes-mj-${base}.js`;
   if (notes) {
     zip.file(macroFile, foundryNotesMacro(doc, notes));
@@ -158,6 +202,7 @@ export async function exportFoundry(renderer: Renderer, doc: MapDoc, level: Leve
       doc.grid.type === 'hex' ? (doc.grid.orientation === 'pointy' ? 'pointy' : 'flat') : undefined,
       notes ? { macroFile, count: notes.notes.length } : undefined,
       roofs.length,
+      { traps: traps.length, hidden: tiles.length },
     ),
   );
   return {
@@ -166,6 +211,8 @@ export async function exportFoundry(renderer: Renderer, doc: MapDoc, level: Leve
     data,
     notes: notes?.notes.length ?? 0,
     roofs: roofs.length,
+    traps: traps.length,
+    hidden: tiles.length,
   };
 }
 

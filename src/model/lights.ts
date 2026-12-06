@@ -106,6 +106,8 @@ export function collectLights(
   level: Level,
   getAsset: (id: string) => AssetDef | undefined,
   usable: (layerId: string) => boolean,
+  /** Vue joueur : les objets cachés n'éclairent pas (ils trahiraient leur place) */
+  mode: 'gm' | 'player' = 'gm',
 ): LightSpot[] {
   const out: LightSpot[] = [];
   const manual = level.lights.filter((l) => usable(l.layerId));
@@ -122,7 +124,7 @@ export function collectLights(
     });
   }
   for (const obj of level.objects) {
-    if (obj.lightOff || !usable(obj.layerId)) continue;
+    if (obj.lightOff || !usable(obj.layerId) || (mode === 'player' && obj.hidden)) continue;
     const preset = lightPresetFor(getAsset(obj.assetId));
     if (!preset) continue;
     if (manual.some((l) => dist(l.position, obj.position) < 0.75)) continue;

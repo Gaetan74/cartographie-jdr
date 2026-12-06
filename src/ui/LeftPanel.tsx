@@ -10,6 +10,8 @@ import { terrainTile } from '../render/terrainTextures';
 import { forgetAssetTexture } from '../render/assetTextures';
 import { currentLevel, useEditor } from '../state/store';
 import { ROOF_SHAPES, ROOF_STYLES } from '../model/roofs';
+import { secretsSummary, TRAP_KINDS, trapKind } from '../model/traps';
+import { getAsset } from '../state/assets';
 import { roofAllBuildings, uncoveredBuildings } from '../tools/tools';
 import { Icon } from './icons';
 import { PrefabPanel } from './PrefabPanel';
@@ -317,6 +319,74 @@ function LabelOptions() {
   );
 }
 
+function TrapOptions() {
+  const kind = useEditor((s) => s.trapKind);
+  const lv = useEditor((s) => s.doc.levels[s.levelIndex]);
+  const selection = useEditor((s) => s.selection);
+  const set = useEditor.getState().set;
+  const sum = secretsSummary(lv);
+  const hidden = lv.objects.filter((o) => o.hidden);
+  const select = useEditor.getState().select;
+  return (
+    <div className="panel-section">
+      <div className="panel-title">Piège à poser</div>
+      <div className="segmented" role="group" aria-label="Type de piège" style={{ flexWrap: 'wrap' }}>
+        {TRAP_KINDS.map((k) => (
+          <button key={k.id} aria-pressed={kind === k.id} onClick={() => set({ trapKind: k.id })} style={{ flex: '1 1 30%' }}>
+            {k.label}
+          </button>
+        ))}
+      </div>
+      <p className="hint">
+        Clique sur une case pour y poser le piège, ou glisse pour couvrir une zone. Les joueurs ne le voient pas tant que tu ne coches pas
+        « Découvert ».
+      </p>
+      <div className="panel-title" style={{ marginTop: 10 }}>Secrets de ce niveau</div>
+      <p className="hint" style={{ marginTop: 0 }}>
+        {sum.traps} piège{sum.traps > 1 ? 's' : ''} · {sum.secretDoors} porte{sum.secretDoors > 1 ? 's' : ''} secrète{sum.secretDoors > 1 ? 's' : ''} ·{' '}
+        {sum.hiddenObjects} objet{sum.hiddenObjects > 1 ? 's' : ''} caché{sum.hiddenObjects > 1 ? 's' : ''}
+      </p>
+      {(lv.traps.length > 0 || hidden.length > 0) && (
+        <ul className="secret-list" aria-label="Pièges et objets cachés">
+          {lv.traps.map((t) => (
+            <li key={t.id}>
+              <button
+                aria-pressed={selection.some((s) => s.kind === 'trap' && s.id === t.id)}
+                onClick={() => {
+                  set({ tool: 'select' });
+                  select([{ kind: 'trap', id: t.id }]);
+                }}
+              >
+                <span className={`secret-dot${t.revealed ? ' revealed' : ''}`} />
+                {t.name.trim() || trapKind(t.kind).label}
+                {t.revealed ? ' (découvert)' : ''}
+              </button>
+            </li>
+          ))}
+          {hidden.map((o) => (
+            <li key={o.id}>
+              <button
+                aria-pressed={selection.some((s) => s.kind === 'object' && s.id === o.id)}
+                onClick={() => {
+                  set({ tool: 'select' });
+                  select([{ kind: 'object', id: o.id }]);
+                }}
+              >
+                <span className="secret-dot hidden-obj" />
+                {getAsset(o.assetId)?.name ?? 'Objet'} (caché)
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="hint">
+        Objet caché (trésor, levier, passage) : pose l'objet, sélectionne-le, puis coche « Caché aux joueurs ». Porte secrète : outil Portes (D),
+        type « Secrète ».
+      </p>
+    </div>
+  );
+}
+
 function DoorOptions() {
   const kind = useEditor((s) => s.openingKind);
   const width = useEditor((s) => s.openingWidth);
@@ -487,6 +557,7 @@ export function LeftPanel() {
       {tool === 'scatter' && <ScatterOptions />}
       {tool === 'label' && <LabelOptions />}
       {tool === 'roof' && <RoofOptions />}
+      {tool === 'trap' && <TrapOptions />}
       {tool === 'prefab' ? <PrefabPanel /> : tool === 'note' ? <NotesPanel /> : <Library />}
     </aside>
   );

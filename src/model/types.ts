@@ -23,7 +23,7 @@ export interface GridSettings {
   unit: 'm' | 'ft' | 'km' | 'mi';
 }
 
-export type LayerKind = 'terrain' | 'floor' | 'walls' | 'objects' | 'lights' | 'roofs' | 'labels' | 'notes';
+export type LayerKind = 'terrain' | 'floor' | 'walls' | 'objects' | 'lights' | 'roofs' | 'labels' | 'traps' | 'notes';
 
 export interface Layer {
   id: string;
@@ -168,6 +168,43 @@ export interface PlacedObject {
   lightOff?: boolean;
   /** Carte de détail ouverte au double-clic */
   link?: MapLink;
+  /**
+   * Objet caché (trésor dissimulé, levier secret…) : vu du MJ seulement.
+   * Absent de la vue joueur et des images ; tuile cachée dans Foundry.
+   */
+  hidden?: boolean;
+}
+
+export type TrapKind = 'pit' | 'darts' | 'blade' | 'net' | 'rune' | 'gas' | 'rocks' | 'plate';
+
+/**
+ * Piège : une zone rectangulaire (alignée sur la grille, en cases) que le
+ * MJ voit en rouge. Caché aux joueurs tant qu'il n'est pas « découvert ».
+ * Dans Foundry : une région visible du MJ seul qui met la partie en pause
+ * quand un personnage y entre, et une page dans le journal du MJ.
+ */
+export interface Trap {
+  id: string;
+  layerId: string;
+  /** Coin haut-gauche de la zone, en cases */
+  x: number;
+  y: number;
+  /** Taille de la zone, en cases */
+  w: number;
+  h: number;
+  kind: TrapKind;
+  /** Nom court (« Fosse à pieux ») */
+  name: string;
+  /** Degré de difficulté pour le repérer (Sagesse/Perception) ; absent = non précisé */
+  detectDC?: number;
+  /** Degré de difficulté pour le désamorcer ; absent = non précisé */
+  disarmDC?: number;
+  /** Effet, dégâts, déclencheur… en Markdown léger */
+  text: string;
+  /** Découvert par les joueurs : il apparaît en vue joueur et sur les images */
+  revealed: boolean;
+  /** Foundry : la partie se met en pause quand un personnage entre dans la zone */
+  pauseOnEnter: boolean;
 }
 
 export type RoofStyle = 'tiles' | 'thatch' | 'slate' | 'shingles';
@@ -249,6 +286,7 @@ export interface Level {
   objects: PlacedObject[];
   lights: Light[];
   roofs: Roof[];
+  traps: Trap[];
   notes: Note[];
   /** Lumière ambiante 0 (nuit noire) – 1 (plein jour) */
   ambientLight: number;
