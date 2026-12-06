@@ -11,6 +11,7 @@ import { deleteSelection, mirrorSelection, rotateSelection } from '../tools/tool
 import { Icon } from './icons';
 import { canSavePrefab } from '../io/prefabs';
 import { LinkPanel } from './LinkPanel';
+import { TargetPanel } from './TargetPanel';
 import { NoteEditor, PlaceNotes } from './NotesPanel';
 
 function countFor(level: Level, layerId: string, kind: string): number {
@@ -101,6 +102,7 @@ function Properties() {
           <div className="panel-title">Propriétés</div>
           <p className="hint">Sélectionne un élément (outil Sélection, V) pour le régler ici.</p>
         </div>
+        <TargetPanel />
         <GridPanel />
         <LightingPanel />
         <DecorPanel />
