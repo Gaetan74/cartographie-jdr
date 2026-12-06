@@ -137,6 +137,7 @@ let lastGen: GenOptions = { kind: 'dungeon', seed: randomSeedText(), size: 'medi
 export function GenerateDialog({ onClose }: { onClose: () => void }) {
   const [o, setO] = useState<GenOptions>(lastGen);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const up = (patch: Partial<GenOptions>) => setO((cur) => ({ ...cur, ...patch }));
   const kind = GEN_KINDS.find((k) => k.id === o.kind)!;
   const sizes = GEN_SIZES[o.kind];
@@ -149,6 +150,7 @@ export function GenerateDialog({ onClose }: { onClose: () => void }) {
   };
   const run = async () => {
     setBusy(true);
+    setError(null);
     lastGen = o;
     // laisse le temps d'afficher « Génération… »
     await new Promise((r) => setTimeout(r, 30));
@@ -156,6 +158,10 @@ export function GenerateDialog({ onClose }: { onClose: () => void }) {
       await generateNewMap({ ...o, seed: o.seed.trim() || randomSeedText() });
       lastGen = { ...o, seed: randomSeedText() };
       onClose();
+    } catch (e) {
+      // sans ce message, la fenêtre restait ouverte sans rien dire
+      console.error(e);
+      setError(`La génération a échoué : ${e instanceof Error ? e.message : String(e)}. Essaie une autre graine ou une autre taille.`);
     } finally {
       setBusy(false);
     }
@@ -231,6 +237,11 @@ export function GenerateDialog({ onClose }: { onClose: () => void }) {
         La même graine redonne toujours la même carte. Le résultat est une carte normale : déplace les murs, change les portes, repeins le sol, ajoute ou retire des objets.
         La carte actuelle reste enregistrée (Fichier › Ouvrir).
       </p>
+      {error && (
+        <p className="hint" role="alert" style={{ color: '#b3261e' }}>
+          {error}
+        </p>
+      )}
       <div className="dialog-actions">
         <button className="secondary" onClick={onClose}>
           Annuler
