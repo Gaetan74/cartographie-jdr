@@ -106,6 +106,9 @@ test("une carte enregistrée avant les toits s'ouvre et reçoit l'outil Toit", a
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await open(page);
+  // attendre la fin du démarrage (qui enregistre la carte neuve) : sinon cet
+  // enregistrement peut passer après notre écriture et redevenir la « dernière carte »
+  await expect(page.locator('.app')).toHaveAttribute('aria-busy', 'false', { timeout: 60_000 });
   // carte d'avant les toits, écrite telle quelle dans la base du navigateur
   await page.evaluate(async () => {
     const doc = JSON.parse(JSON.stringify((window as any).__carto.store.getState().doc));
