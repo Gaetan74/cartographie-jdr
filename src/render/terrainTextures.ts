@@ -421,6 +421,10 @@ const generators: Record<string, (ctx: CanvasRenderingContext2D) => void> = {
   snow(ctx) {
     watercolor(ctx, hex('#f6f8fa'), hex('#cdd8e4'), 71, 0.6);
   },
+  /** Autour d'un étage : rien, un fond sombre à peine nuancé */
+  void(ctx) {
+    watercolor(ctx, hex('#26272d'), hex('#15161a'), 83, 0.5);
+  },
   cave(ctx) {
     watercolor(ctx, hex('#857d76'), hex('#4f4843'), 81, 1);
     const r = rng(31);

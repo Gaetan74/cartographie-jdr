@@ -21,7 +21,7 @@ import { hexScatterItems } from '../model/hexScatter';
 import { placePrefab, prefabOrigin, transformPrefab, type Prefab } from '../model/prefab';
 import { getPrefab } from '../io/prefabs';
 import { anchorName, nextNoteNumber } from '../model/notes';
-import type { Layer, LayerKind, Level, Vec2 } from '../model/types';
+import type { Layer, LayerKind, Level, MapDoc, Vec2 } from '../model/types';
 import { getAsset } from '../state/assets';
 import { currentLevel, useEditor, type SelectionRef, type ToolId } from '../state/store';
 import { CELL } from '../render/scene';
@@ -29,6 +29,7 @@ import { hitTest, itemsInRect } from './hit';
 import { smoothPath } from '../render/cliffDecor';
 import { buildingAt, pointInPolygon, roofAt, roofOutlineForWall } from '../model/roofs';
 import { newTrap, trapAt } from '../model/traps';
+import { defaultStairTarget, forgetStairs, isStairAsset, linkStairs } from '../model/levels';
 
 export interface PointerInfo {
   /** Position en cases */
@@ -740,11 +741,17 @@ export function placeObjectAt(assetId: string, p: Vec2, free: boolean): string |
   const fp = quarter ? { w: asset.footprint.h, h: asset.footprint.w } : asset.footprint;
   const position = free || !st().snap ? { ...p } : snapObjectCenter(p, fp, grid());
   const id = uid('ob');
-  st().edit((lv) => {
+  const s = st();
+  // un escalier posé quand la carte a plusieurs niveaux est relié tout de suite
+  // au niveau voisin, où son vis-à-vis apparaît au même endroit
+  const to = isStairAsset(assetId) ? defaultStairTarget(s.doc, s.levelIndex, assetId) : -1;
+  s.edit((lv, doc) => {
     lv.objects.push({
       id, layerId: layer.id, assetId, position, rotation: placing.rotation, scale: 1, mirror: placing.mirror, blocksSight: !!asset.blocksSight,
     });
+    if (to >= 0) linkStairs(doc as MapDoc, s.levelIndex, id, to);
   });
+  if (to >= 0) status(`${asset.name} relié à « ${st().doc.levels[to].name} » : double-clic dessus pour y aller.`);
   return id;
 }
 
@@ -1242,7 +1249,8 @@ export function deleteSelection() {
   const notes = ids('note');
   const roofs = ids('roof');
   const traps = ids('trap');
-  st().edit((lv) => {
+  st().edit((lv, doc) => {
+    if (lv.objects.some((o) => objects.has(o.id) && o.stairs)) forgetStairs(doc as MapDoc, lv.id, objects);
     lv.traps = lv.traps.filter((t) => !traps.has(t.id));
     lv.roofs = lv.roofs.filter((r) => !roofs.has(r.id));
     lv.objects = lv.objects.filter((o) => !objects.has(o.id));
@@ -1291,7 +1299,10 @@ export function duplicateSelection() {
         const o = lv.objects.find((x) => x.id === s.id);
         if (o) {
           const id = uid('ob');
-          lv.objects.push({ ...JSON.parse(JSON.stringify(o)), id, position: { x: o.position.x + 1, y: o.position.y + 1 } });
+          const copy = { ...JSON.parse(JSON.stringify(o)), id, position: { x: o.position.x + 1, y: o.position.y + 1 } };
+          // la copie d'un escalier ne mène nulle part : son vis-à-vis garde l'original
+          delete copy.stairs;
+          lv.objects.push(copy);
           next.push({ kind: 'object', id });
         }
       } else if (s.kind === 'wall') {

@@ -10,6 +10,7 @@ import { NotesBookDialog } from './NotesBook';
 import { ExportDialog, GenerateDialog, HelpDialog, NewMapDialog, OpenDialog, SavePrefabDialog } from './Dialogs';
 import { Icon } from './icons';
 import { LeftPanel } from './LeftPanel';
+import { goToLevel } from './LevelsPanel';
 import { editorRef, MapView } from './MapView';
 import { RightPanel } from './RightPanel';
 
@@ -171,6 +172,13 @@ export function App() {
         return;
       }
       if (ctrl || e.altKey) return;
+      // changer de niveau (cave, étages)
+      if (k === 'pageup' || k === 'pagedown') {
+        e.preventDefault();
+        const s = useEditor.getState();
+        goToLevel(s.levelIndex + (k === 'pageup' ? 1 : -1));
+        return;
+      }
       if (k === 'delete' || k === 'backspace') {
         deleteSelection();
         return;

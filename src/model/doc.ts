@@ -1,3 +1,4 @@
+import { normalizeFloors } from './levels';
 import { normalizeNote } from './notes';
 import { normalizeRoof } from './roofs';
 import { normalizeTrap } from './traps';
@@ -35,6 +36,7 @@ export function createLevel(name = 'Rez-de-chaussée'): Level {
   return {
     id: uid('lvl'),
     name,
+    floor: 0,
     layers,
     terrain: { baseTextureId: 'grass', layers: [] },
     walls: [],
@@ -138,7 +140,7 @@ export function normalizeDoc(raw: unknown): MapDoc {
     ...(d.target === 'eryndral' || d.target === 'other' ? { target: d.target } : {}),
     grid: d.grid ?? { type: 'square', cellDistance: 1.5, unit: 'm' },
     ...(d.decor ? { decor: d.decor } : {}),
-    levels,
+    levels: normalizeFloors(levels),
     ...(typeof d.parentId === 'string' ? { parentId: d.parentId } : {}),
     createdAt: d.createdAt ?? Date.now(),
     updatedAt: d.updatedAt ?? Date.now(),

@@ -147,6 +147,8 @@ export class MapScene {
     layers: unknown; decor: unknown; mode: string; night: boolean; ambient: number; notesMode: string; w: number; h: number; showGrid: boolean; gridWidth: number; gridKey: string; markers: boolean; ambiance: boolean;
   }> = {};
   private destroyed = false;
+  /** Posé juste au-dessus du terrain (aperçu du niveau du dessous) */
+  private underlay: Container | null = null;
   /** Appelé quand une texture d'asset finit de charger */
   onAsyncChange: (() => void) | null = null;
 
@@ -210,6 +212,18 @@ export class MapScene {
     });
   }
 
+  /**
+   * Calque glissé juste au-dessus du terrain, sous les murs et les objets
+   * du niveau : l'éditeur y montre le niveau du dessous en transparence.
+   */
+  setUnderlay(c: Container | null) {
+    if (this.underlay === c) return;
+    if (this.underlay?.parent) this.underlay.parent.removeChild(this.underlay);
+    this.underlay = c;
+    // replacé au prochain update, avec les calques
+    this.last.layers = undefined;
+  }
+
   /** Force un rendu complet au prochain update (changement de niveau…) */
   invalidate() {
     this.last = {};
@@ -237,6 +251,7 @@ export class MapScene {
         node.container.addChildAt(this.terrainRoot, 0);
       }
       this.root.addChild(node.container);
+      if (layer.kind === 'terrain' && this.underlay) this.root.addChild(this.underlay);
     }
     // le voile de nuit passe aussi sur l'ambiance (lavis, brume)
     if (this.ambiance) this.root.addChild(this.ambiance);

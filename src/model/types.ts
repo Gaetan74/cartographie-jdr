@@ -173,6 +173,19 @@ export interface PlacedObject {
    * Absent de la vue joueur et des images ; tuile cachée dans Foundry.
    */
   hidden?: boolean;
+  /**
+   * Escalier, échelle ou trappe qui mène à un autre niveau du même bâtiment
+   * (voir model/levels.ts). Double-clic : on passe à ce niveau.
+   */
+  stairs?: StairLink;
+}
+
+/** Passage vers un autre niveau de la même carte */
+export interface StairLink {
+  /** Niveau d'arrivée */
+  levelId: string;
+  /** Escalier correspondant sur le niveau d'arrivée (absent = arrivée au même endroit) */
+  objectId?: string;
 }
 
 export type TrapKind = 'pit' | 'darts' | 'blade' | 'net' | 'rune' | 'gas' | 'rocks' | 'plate';
@@ -276,6 +289,11 @@ export interface Note {
 export interface Level {
   id: string;
   name: string;
+  /**
+   * Étage : 0 = rez-de-chaussée, 1 = premier étage, -1 = cave… Les niveaux
+   * d'une carte sont rangés du plus bas au plus haut. Absent = 0.
+   */
+  floor?: number;
   layers: Layer[];
   terrain: TerrainData;
   walls: Wall[];

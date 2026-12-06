@@ -9,6 +9,8 @@ import { ancestry, linkAt, linksOf } from '../model/atlas';
 import { getMap, listMaps } from '../io/db';
 import { followLink, openMapById } from '../io/actions';
 import { getAsset } from '../state/assets';
+import { floorBadge, floorOf, stairAt, stairDestination } from '../model/levels';
+import { goToLevel } from './LevelsPanel';
 import { Icon } from './icons';
 
 /** Instance unique de la vue d'édition, partagée avec le reste de l'interface */
@@ -167,16 +169,31 @@ export function MapView() {
   const mapNames = useEditor((s) => s.mapNames);
   const viewMode = useEditor((s) => s.viewMode);
   const canFollow = tool === 'select' || tool === 'pan' || viewMode === 'player';
-  const hover = cursor && canFollow ? linkAt(currentLevel(useEditor.getState()), cursor, getAsset, viewMode) : null;
+  const stairHover = cursor && canFollow ? stairAt(currentLevel(useEditor.getState()), cursor, getAsset, viewMode) : null;
+  const stairDest = stairHover ? stairDestination(doc, stairHover) : null;
+  const hover = cursor && canFollow && !stairDest ? linkAt(currentLevel(useEditor.getState()), cursor, getAsset, viewMode) : null;
+  const levelIndex = useEditor((s) => s.levelIndex);
 
   return (
     <main className="mapwrap" aria-label="Carte">
       <AtlasBar />
-      <div className={`canvas-host${hover ? ' linkhover' : ''}`} ref={host} data-testid="canvas-host">
+      <div className={`canvas-host${hover || stairDest ? ' linkhover' : ''}`} ref={host} data-testid="canvas-host">
         <div className="toolhint">
           <b>{title}</b>
           <span>{hint}</span>
         </div>
+        {doc.levels.length > 1 && (
+          <div className="level-switch" role="group" aria-label="Changer de niveau">
+            <button className="icon-btn" aria-label="Niveau du dessous" title="Descendre (Pg.suiv)" disabled={levelIndex === 0} onClick={() => goToLevel(levelIndex - 1)}>
+              ▼
+            </button>
+            <span className="floor-badge">{floorBadge(floorOf(doc.levels[levelIndex]))}</span>
+            <span className="name" data-testid="level-name">{doc.levels[levelIndex].name}</span>
+            <button className="icon-btn" aria-label="Niveau du dessus" title="Monter (Pg.préc)" disabled={levelIndex === doc.levels.length - 1} onClick={() => goToLevel(levelIndex + 1)}>
+              ▲
+            </button>
+          </div>
+        )}
         <div className="zoom-ctl">
           <button className="icon-btn" aria-label="Dézoomer" onClick={() => editorRef.current?.zoomBy(1 / 1.25)}>
             <Icon name="minus" />
@@ -221,6 +238,11 @@ export function MapView() {
         <span>
           {levelName} · {doc.width} × {doc.height} cases
         </span>
+        {stairDest && (
+          <span className="msg" data-testid="stair-hint">
+            Double-clic : {stairDest.levelIndex > levelIndex ? 'monter' : 'descendre'} à « {doc.levels[stairDest.levelIndex].name} »
+          </span>
+        )}
         {hover && (
           <span className="msg" data-testid="link-hint">
             Double-clic : ouvrir « {mapNames[hover.link.mapId] ?? 'carte introuvable'} »
