@@ -93,8 +93,9 @@ export function foundryLevelsMacro(
   doc: Pick<MapDoc, 'id' | 'name'>,
   scenes: Record<string, unknown>[],
   notes: { journals: unknown[]; pins: { sceneId: string; notes: unknown[] }[] },
+  startSceneId?: string,
 ): string {
-  const payload = JSON.stringify({ docId: doc.id, scenes, journals: notes.journals, pins: notes.pins });
+  const payload = JSON.stringify({ docId: doc.id, start: startSceneId ?? (scenes[0] as { _id?: string } | undefined)?._id, scenes, journals: notes.journals, pins: notes.pins });
   return `// Cartographie JDR — niveaux de « ${doc.name.replace(/[\r\n]/g, ' ')} »
 // Crée une scène par niveau (escaliers reliés d'une scène à l'autre), puis
 // les notes du MJ. Foundry VTT v12 : crée une macro de type « Script »,
@@ -119,7 +120,7 @@ export function foundryLevelsMacro(
     if (todo.length) await scene.createEmbeddedDocuments('Note', todo, { keepId: true });
     pins += todo.length;
   }
-  const first = game.scenes.get(DATA.scenes[0]?._id);
+  const first = game.scenes.get(DATA.start);
   ui.notifications.info(made + ' scène(s) créée(s)' + (pins ? ', ' + pins + ' note(s) posée(s)' : '') + '. Les escaliers mènent d’une scène à l’autre.');
   if (first) first.view();
 })();
@@ -241,7 +242,7 @@ Une scène par niveau : ${doc.levels
 2. Dans Foundry, onglet Macros (barre du bas) : crée une macro de type
    « Script », colle le contenu de « ${macroFile} » et exécute-la.
    Elle crée toutes les scènes, avec murs, portes, lumières, toits, pièges
-   et notes du MJ, et ouvre la première.
+   et notes du MJ, et ouvre le rez-de-chaussée (ou le niveau le plus bas).
 
 3. Escaliers (${stairs}) : chaque escalier relié est une « région » (calque
    Régions, visible du MJ seul). Quand un jeton y entre, Foundry propose

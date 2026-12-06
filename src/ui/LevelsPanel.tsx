@@ -70,6 +70,18 @@ export function LevelsPanel() {
             </li>
           ))}
       </ul>
+      {levels.length > 1 && index > 0 && (
+        <label className="field" title="Les murs, portes et objets du niveau du dessous apparaissent en transparence (éditeur seulement, vue MJ)">
+          <span>Voir « {levels[index - 1].name} » dessous</span>
+          <input
+            type="checkbox"
+            aria-label="Voir le niveau du dessous"
+            checked={showBelow}
+            disabled={viewMode !== 'gm'}
+            onChange={(e) => set({ showLevelBelow: e.target.checked })}
+          />
+        </label>
+      )}
       <div style={{ display: 'flex', gap: 6 }}>
         <button className="secondary" style={{ flex: 1 }} onClick={() => add(1)} title="Ajouter un étage au-dessus du plus haut niveau">
           <Icon name="plus" size={13} /> Étage
@@ -78,45 +90,36 @@ export function LevelsPanel() {
           <Icon name="plus" size={13} /> Sous-sol
         </button>
       </div>
-      <label className="field" title="Le nouveau niveau reprend les murs du niveau voisin (même bâtiment), avec le sol peint dans les pièces">
-        <span>Reprendre les murs</span>
-        <input type="checkbox" aria-label="Reprendre les murs du niveau voisin" checked={copyWalls} onChange={(e) => setCopyWalls(e.target.checked)} />
-      </label>
       {levels.length > 1 && (
-        <>
-          <label className="field">
-            <span>Nom du niveau</span>
-            <input
-              className="input"
-              type="text"
-              aria-label="Nom du niveau"
-              value={current.name}
-              onChange={(e) =>
-                useEditor.getState().edit((lv) => {
-                  lv.name = e.target.value;
-                }, `level-name:${current.id}`)
-              }
-            />
-          </label>
-          {index > 0 && (
-            <label className="field" title="Les murs, portes et escaliers du niveau du dessous apparaissent en transparence (éditeur seulement, vue MJ)">
-              <span>Voir « {levels[index - 1].name} » en transparence</span>
-              <input
-                type="checkbox"
-                aria-label="Voir le niveau du dessous"
-                checked={showBelow}
-                disabled={viewMode !== 'gm'}
-                onChange={(e) => set({ showLevelBelow: e.target.checked })}
-              />
-            </label>
-          )}
-          <p className="hint" style={{ marginTop: 0 }}>
-            {stairs > 0
-              ? `${stairs} escalier${stairs > 1 ? 's' : ''} relié${stairs > 1 ? 's' : ''} sur ce niveau : double-clic dessus pour changer de niveau.`
-              : 'Pose un escalier, une échelle ou une trappe (bibliothèque, Donjon) : il se relie tout seul au niveau voisin.'}{' '}
-            Pg.préc / Pg.suiv : monter / descendre.
-          </p>
-          {confirmDelete ? (
+        <p className="hint" style={{ margin: '6px 0 0' }}>
+          {stairs > 0
+            ? `Double-clic sur un escalier (pastille flèche) pour changer de niveau.`
+            : 'Pose un escalier, une échelle ou une trappe (Donjon) : il se relie seul au niveau voisin.'}
+        </p>
+      )}
+      <details className="level-settings">
+        <summary>Réglages des niveaux</summary>
+        <label className="field" title="Le nouveau niveau reprend les murs du niveau voisin (même bâtiment), avec le sol peint dans les pièces">
+          <span>Nouveau niveau : reprendre les murs</span>
+          <input type="checkbox" aria-label="Reprendre les murs du niveau voisin" checked={copyWalls} onChange={(e) => setCopyWalls(e.target.checked)} />
+        </label>
+        <label className="field">
+          <span>Nom du niveau</span>
+          <input
+            className="input"
+            type="text"
+            aria-label="Nom du niveau"
+            value={current.name}
+            onChange={(e) =>
+              useEditor.getState().edit((lv) => {
+                lv.name = e.target.value;
+              }, `level-name:${current.id}`)
+            }
+          />
+        </label>
+        <p className="hint" style={{ marginTop: 0 }}>Pg.préc / Pg.suiv : monter / descendre d'un niveau.</p>
+        {levels.length > 1 &&
+          (confirmDelete ? (
             <div style={{ display: 'flex', gap: 6 }}>
               <button className="danger" style={{ flex: 1 }} onClick={remove}>
                 Supprimer « {current.name} »
@@ -129,9 +132,8 @@ export function LevelsPanel() {
             <button className="secondary" onClick={() => setConfirmDelete(true)}>
               <Icon name="trash" size={13} /> Supprimer ce niveau…
             </button>
-          )}
-        </>
-      )}
+          ))}
+      </details>
     </div>
   );
 }

@@ -297,7 +297,8 @@ export async function exportFoundryLevels(renderer: Renderer, doc: MapDoc, opts:
     data = data ? mergeVtt(data, out.data) : out.data;
   }
   const macroFile = `macro-creer-niveaux-${base}.js`;
-  zip.file(macroFile, foundryLevelsMacro(doc, scenes, { journals, pins }));
+  const ground = doc.levels.findIndex((lv) => floorOf(lv) === 0);
+  zip.file(macroFile, foundryLevelsMacro(doc, scenes, { journals, pins }, ids.scenes[ground >= 0 ? ground : 0]));
   zip.file('LISEZMOI.txt', foundryLevelsReadme(doc, FOUNDRY_FOLDER, macroFile, sceneFiles, stairs));
   return {
     blob: await zip.generateAsync({ type: 'blob' }),

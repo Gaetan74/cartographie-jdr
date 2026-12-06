@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import type { Draft } from 'immer';
 import type { RoofOcclusion, RoofShape, RoofStyle, CliffStyle, FrameStyle, GridSettings, LabelStyle, MapDecor, Level, OpeningKind, OpeningState, PathKind, TrapKind, WallStyle } from '../model/types';
 import { TRAP_KINDS, trapKind } from '../model/traps';
@@ -737,11 +738,17 @@ function SaveAsPrefab() {
 }
 
 export function RightPanel() {
+  // un élément choisi sur la carte : ses propriétés remontent en vue si le panneau défile
+  const props = useRef<HTMLDivElement>(null);
+  const selKey = useEditor((s) => s.selection.map((x) => x.id).join(','));
+  useEffect(() => {
+    if (selKey) props.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [selKey]);
   return (
     <aside className="sidepanel right" aria-label="Calques et propriétés">
       <LevelsPanel />
       <Layers />
-      <div className="panel-section grow" style={{ padding: 0 }}>
+      <div className="panel-section grow" style={{ padding: 0 }} ref={props}>
         <Properties />
         <SaveAsPrefab />
       </div>

@@ -1,7 +1,7 @@
 import { Application, Container, Graphics } from 'pixi.js';
 import { linkAt, linkUsable } from '../model/atlas';
 import type { Level, MapDoc, Vec2 } from '../model/types';
-import { isStairAsset, stairAt, stairDestination } from '../model/levels';
+import { stairAt, stairDestination } from '../model/levels';
 import { followLink } from '../io/actions';
 import { getAsset } from '../state/assets';
 import { currentLevel, useEditor } from '../state/store';
@@ -64,7 +64,9 @@ export class EditorView {
     this.scene.onAsyncChange = () => (this.dirty = true);
     this.ghost.onAsyncChange = () => (this.dirty = true);
     this.ghostRoot.addChild(this.ghost.root);
-    this.ghostRoot.alpha = 0.42;
+    this.ghostRoot.alpha = 0.38;
+    // teinte bleutée : on distingue le niveau du dessous du niveau affiché
+    this.ghostRoot.tint = 0x8fd3ff;
 
     this.unsub = useEditor.subscribe(() => {
       this.dirty = true;
@@ -217,7 +219,7 @@ export class EditorView {
   }
 
   /**
-   * Niveau du dessous en transparence (murs, portes et escaliers seulement),
+   * Niveau du dessous en transparence (murs, portes, objets ; ni sol ni lumières),
    * juste au-dessus du terrain : pour poser les murs d'un étage pile
    * au-dessus de ceux du rez-de-chaussée. Repère d'éditeur, jamais exporté.
    */
@@ -230,7 +232,7 @@ export class EditorView {
     }
     let c = this.ghostCache;
     if (!c || c.level !== below) {
-      const objects = c && c.level.objects === below.objects ? c.objects : below.objects.filter((o) => o.stairs || isStairAsset(o.assetId));
+      const objects = below.objects;
       const view: Level = {
         ...below,
         objects,
@@ -278,8 +280,9 @@ export class EditorView {
       g.circle(x, y, r).fill(dest ? 0x6cc6c0 : 0xe07a6a);
       const up = !dest || dest.levelIndex > index;
       const d = up ? -1 : 1;
-      g.moveTo(x, y + d * 5 * pixel).lineTo(x, y - d * 4 * pixel).stroke({ width: 2 * pixel, color: 0x0d1a1a, cap: 'round' });
-      g.poly([x - 4 * pixel, y - d * 0.5 * pixel, x, y - d * 5.5 * pixel, x + 4 * pixel, y - d * 0.5 * pixel]).fill(0x0d1a1a);
+      // d = -1 : flèche vers le haut (on monte)
+      g.moveTo(x, y - d * 5 * pixel).lineTo(x, y + d * 2 * pixel).stroke({ width: 2 * pixel, color: 0x0d1a1a, cap: 'round' });
+      g.poly([x - 4 * pixel, y + d * 0.5 * pixel, x, y + d * 5.5 * pixel, x + 4 * pixel, y + d * 0.5 * pixel]).fill(0x0d1a1a);
     }
   }
 
