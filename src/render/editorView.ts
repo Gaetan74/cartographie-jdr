@@ -58,7 +58,12 @@ export class EditorView {
     this.app.stage.addChild(this.world);
     this.scene.onAsyncChange = () => (this.dirty = true);
 
-    this.unsub = useEditor.subscribe(() => (this.dirty = true));
+    this.unsub = useEditor.subscribe(() => {
+      this.dirty = true;
+      // nouvelle carte : cadrage tout de suite, pas à la prochaine image,
+      // pour que la caméra (et cellToClient) suive la carte affichée
+      this.syncDoc();
+    });
     // Pixi redessine toute la scène à chaque image (60 fois par seconde) :
     // on ne la redessine que si quelque chose a changé. Sur une machine sans
     // carte graphique (rendu logiciel), cela libère presque tout le processeur.
@@ -134,14 +139,21 @@ export class EditorView {
     return this.toCell(cx - r.left, cy - r.top);
   }
 
-  private frame() {
+  /** Changement de carte ou de niveau : scène à refaire, et cadrage sur la nouvelle carte */
+  private syncDoc() {
     const s = useEditor.getState();
     if (s.levelIndex !== this.lastLevelIndex || s.doc.id !== this.lastDocId) {
       this.scene.invalidate();
-      if (s.doc.id !== this.lastDocId && this.lastDocId) this.fit();
+      const docChanged = s.doc.id !== this.lastDocId && !!this.lastDocId;
       this.lastLevelIndex = s.levelIndex;
       this.lastDocId = s.doc.id;
+      if (docChanged) this.fit();
     }
+  }
+
+  private frame() {
+    const s = useEditor.getState();
+    this.syncDoc();
     // la zone de dessin a changé de taille : le canvas a été vidé
     const size = `${this.app.screen.width}x${this.app.screen.height}`;
     if (size !== this.lastSize) {
