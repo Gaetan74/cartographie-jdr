@@ -101,3 +101,44 @@ test('export Eryndral : carte sans toits + toits séparés et toits.json', async
   const overlay = Buffer.from(await zip.file('toits.png')!.async('uint8array'));
   expect(overlay.readUInt32BE(16)).toBe(1500);
 });
+
+test("une carte enregistrée avant les toits s'ouvre et reçoit l'outil Toit", async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await open(page);
+  // carte d'avant les toits, écrite telle quelle dans la base du navigateur
+  await page.evaluate(async () => {
+    const doc = JSON.parse(JSON.stringify((window as any).__carto.store.getState().doc));
+    doc.id = 'ancienne-carte';
+    doc.name = 'Ancienne carte';
+    doc.updatedAt = Date.now() + 60_000;
+    const lv = doc.levels[0];
+    delete lv.roofs;
+    lv.layers = lv.layers.filter((l: any) => l.kind !== 'roofs');
+    const wallsLayer = lv.layers.find((l: any) => l.kind === 'walls').id;
+    lv.walls.push({ id: 'mur', layerId: wallsLayer, points: [{ x: 2, y: 2 }, { x: 8, y: 2 }, { x: 8, y: 6 }, { x: 2, y: 6 }], closed: true, style: 'stone', thickness: 0.25, blocksSight: true, blocksMovement: true });
+    await new Promise<void>((resolve, reject) => {
+      const req = indexedDB.open('cartographie-jdr');
+      req.onerror = () => reject(req.error);
+      req.onsuccess = () => {
+        const tx = req.result.transaction(['maps', 'meta'], 'readwrite');
+        tx.objectStore('maps').put({ id: doc.id, name: doc.name, updatedAt: doc.updatedAt, doc });
+        tx.objectStore('meta').put({ key: 'lastMapId', value: doc.id });
+        tx.oncomplete = () => { req.result.close(); resolve(); };
+        tx.onerror = () => reject(tx.error);
+      };
+    });
+  });
+  await page.reload();
+  await page.waitForFunction(() => (window as any).__carto?.store.getState().doc.id === 'ancienne-carte');
+  await page.waitForTimeout(500);
+  let lv = await level(page);
+  expect(lv.roofs).toEqual([]);
+  expect(lv.walls).toHaveLength(1);
+  await page.keyboard.press('u');
+  await click(page, 5, 4);
+  lv = await level(page);
+  expect(lv.roofs).toHaveLength(1);
+  await expect(page.getByTestId('canvas-host')).toBeVisible();
+  expect(errors).toEqual([]);
+});
