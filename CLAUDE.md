@@ -44,7 +44,7 @@ npm run build      # tsc -b && vite build
 - Reste dans le périmètre demandé. Ne refactore pas ce qui n'est pas concerné.
 - Ne casse pas la compatibilité des fichiers `.carte` existants : si le modèle change, prévois une migration.
 - Les positions du modèle sont en cases, pas en pixels. Le rendu convertit.
-- La génération reste déterministe (graine) : pas de `Math.random()` dans `src/gen`.
+- La génération reste déterministe (graine) : pas de `Math.random()` dans `src/gen`, sauf `randomSeedText()` (`src/gen/random.ts`), qui sert seulement à proposer une graine. Tout le reste passe par `makeRng(seed)`.
 - Ne contourne jamais un test qui échoue (pas de `skip`, pas d'assertion affaiblie) : corrige la cause.
 - Rapporte fidèlement : si un test échoue ou n'a pas été lancé, dis-le.
 
